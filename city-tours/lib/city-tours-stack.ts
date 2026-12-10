@@ -662,10 +662,10 @@ export class CityToursStack extends cdk.Stack {
         // The runtime makes at most eight model calls; the harness also calls start_email and finish_reply.
         maxIterations: 12,
         // The sample's own limit, so a reader gets an answer within a minute. The Reply action waits
-        // up to 15 minutes.
+        // approximately 15 minutes.
         timeoutSeconds: 55,
-        // The conversation is kept in the readers table. The Reply action reuses one session for the
-        // emails of a conversation.
+        // The conversation is kept in the readers table. The Reply action reuses one engine session for
+        // the turns and retries of each recipient's thread in a conversation.
         memory: { disabled: {} },
       });
       // CfnHarness in aws-cdk-lib 2.272.0 had no hooks property, so the hooks are set as a

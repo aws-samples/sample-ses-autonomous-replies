@@ -19,7 +19,9 @@ nothing tells a tool who wrote. These hooks make that binding in code:
   message, and finish_reply hands that email to a person.
 
 A Lambda hook can only allow or deny. A denied invocation ends with hook_stopped (AgentCore harness
-lifecycle hooks), and the Reply action then sends no reply.
+lifecycle hooks), so the turn ends without a Reply response. The Reply action treats that as a
+permanent engine error: it sends no reply, and its ActionFailurePolicy applies ("Failure behavior"
+in https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply).
 """
 
 from __future__ import annotations
@@ -169,7 +171,7 @@ def before_invocation(session_id: str, context: Mapping[str, Any], emails, now: 
         # Over the hooks' 64 KiB, or not an SES event. The session's record is cleared, so every
         # tool except unverified_reply is refused, and the model is told to send its fixed reply,
         # even to a sender whose domain passed DMARC. The Reply action reuses one session for the
-        # emails of a conversation, so without this an earlier email's sender and DMARC result would
+        # turns of each recipient's thread in a conversation, so without this an earlier email's sender and DMARC result would
         # apply. Not handled: none of the checks below runs. The model reads an event the guardrail
         # hasn't checked, a prompt attack isn't denied, and automated mail, such as an out-of-office
         # reply, isn't denied either, so it can get that reply.
@@ -185,14 +187,14 @@ def before_invocation(session_id: str, context: Mapping[str, Any], emails, now: 
         logger.info("Session %s: automated message %s gets no reply", session_id, message_id)
         return deny("Automated mail gets no reply.")
     if inbound.replies_elsewhere(mail, message, inbound.sender_address(mail, message)):
-        # The Reply action would send the answer to the Reply-To; the tools act for the From.
+        # The tools act for the From address, so only mail whose reply address is the reader's is answered.
         logger.info("Session %s: message %s gets no reply: its Reply-To names an address other than the From",
                     session_id, message_id)
         return deny("An email whose Reply-To names another address gets no reply.")
 
     subject, latest = inbound.subject_of(mail, message), inbound.latest_text(message)
     # The guardrail checks the subject and the new text. An error here fails the hook, and the
-    # harness's hook failure mode is deny, so the email gets no reply.
+    # harness's hook failure mode is deny, so the email gets no reply and the Reply action fails.
     # Not handled: the harness model reads the whole SES event, so the rest reaches it unchecked:
     # headers other than the subject, the other parts of a multipart email, everything from the
     # first quote marker on (inbound.QUOTE_MARKERS, and in an HTML part also the first element that

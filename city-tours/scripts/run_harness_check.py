@@ -11,11 +11,12 @@ Usage, from the city-tours folder, after npx cdk deploy -c harness=true:
     python3 scripts/run_harness_check.py --show-reply
 
 It calls InvokeHarness as the Reply action's harness engine does: one user message whose text is
-the SES event JSON, in a session named ses-reply- and 64 hex characters, the form of the Reply
-action's session IDs. Unverified: what the Reply action makes those characters from.
-This script uses the SHA-256 of the message ID. Then it reads the reply as the Reply action does:
+the SES event JSON, in a session of its own, named from the message ID. Then it reads the reply:
 the text of the last assistant message, which must stop with end_turn and be a JSON object with
-nothing around it, checked against tests/contract.py.
+nothing around it, checked against tests/contract.py. The Reply action needs the last assistant
+message of a completed turn to contain the response JSON ("Reply engine response" in
+https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply). This check
+is stricter, as the harness's instructions ask for the JSON alone.
 
     passed    the reply is valid, ends with the AI notice, and the case's own check holds
     failed    anything else; the script says what
@@ -55,7 +56,7 @@ CASES = {
 
 
 def session_id(message_id: str) -> str:
-    """A session ID of the form the Reply action uses: ses-reply- and 64 hex characters."""
+    """A session ID for this check: ses-reply- and the SHA-256 of the message ID."""
     return f"ses-reply-{hashlib.sha256(message_id.encode('utf-8')).hexdigest()}"
 
 
@@ -89,8 +90,7 @@ def read_stream(stream) -> dict:
 
 
 def parse_reply(text: str):
-    """The response JSON, or None when the Reply action's parser would refuse the text: it takes a
-    JSON object with only whitespace around it, so a code fence or a sentence fails the email."""
+    """The response JSON, or None unless the text is a JSON object with only whitespace around it."""
     try:
         value = json.loads(text.strip())
     except ValueError:

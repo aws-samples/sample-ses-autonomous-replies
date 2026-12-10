@@ -166,7 +166,7 @@ def make_console(ses=None, **options):
              "fromAddress": "tours@example.com", "configurationSet": "city-tours-threading"}
     outputs = {"ReadersTableName": "readers", "IssuesTableName": "issues", "ToursTableName": "tours"}
     sleeps = []
-    return console.Console(state, outputs, ses=ses or Ses(), mailmanager=None, api=None, dynamodb=Dynamo(tables),
+    return console.Console(state, outputs, ses=ses or Ses(), mailmanager=None, dynamodb=Dynamo(tables),
                            sleep=sleeps.append, now=lambda: NOW, **options), tables, sleeps
 
 

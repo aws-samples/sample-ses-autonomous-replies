@@ -11,14 +11,25 @@ MIME), and takes back the Reply action's response:
      "context": {"route": "automatic", "request": "booking", "tier": "member", "bookingIds": "BK-..."}}
     {"disposition": "NO_REPLY"}
 
+The comments cite the SES Developer Guide's pages on Autonomous Replies, the Reply action and
+message threading:
+    https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html
+    https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-reply-engine.html
+    https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply
+    https://docs.aws.amazon.com/ses/latest/dg/message-threading.html
+
 The code here decides who is writing and what the model may see. The model, in main.answer, decides
-what to say and which tools to call. Steps 1 to 3 repeat some of Mail Manager's checks: step 1 reads
-Auto-Submitted, X-Autoreply, X-Autorespond, Precedence, multipart/report, an empty envelope sender and
-system sender names, not List-* headers, X-Auto-Response-Suppress or X-SES-Auto-Reply. For each email:
+what to say and which tools to call. The Reply action doesn't invoke the engine for an empty MAIL
+FROM, an Auto-Submitted value other than no, a List-Id, List-Unsubscribe or List-Post header,
+X-Auto-Response-Suppress, X-SES-Auto-Reply, Precedence bulk, list or junk, or an SES automatic
+reply ("Safeguards" in How Autonomous Replies works), and answers only an email with exactly one
+From mailbox (the Reply action's page). Steps 1 and 3 repeat some of those checks, and step 1 adds
+X-Autoreply, X-Autorespond, Precedence auto_reply, multipart/report and system sender names. For
+each email:
 
 1. Mail no person wrote, such as an out-of-office reply or a bounce, gets NO_REPLY.
-2. An email whose Reply-To names an address other than the From gets NO_REPLY: the Reply action
-   sends the answer to the Reply-To, and everything here acts for the From address.
+2. An email whose Reply-To names an address other than the From gets NO_REPLY. Everything here
+   acts for the From address, so the agent answers only mail whose reply address is the reader's.
 3. Only a single From address whose domain passed DMARC is answered. Any other gets a fixed
    reply and never reaches the model. With REQUIRE_SENDER_AUTH off, a sender who failed DMARC is
    answered too, but no tool books, cancels, emails them or changes their record, and their email
@@ -93,8 +104,9 @@ AI_NOTICE = "Note: This message was generated and sent by an AI assistant on beh
 # The engine never returns CLOSE_CONVERSATION: the Reply action sends nothing for it, so a booking
 # confirmation in its body would never arrive.
 # The deadline is the sample's own, so a reader gets an answer within a minute. The Reply action
-# waits up to 15 minutes for an engine, and retries a timeout or a throttled engine until its
-# RetryTimeMinutes runs out. The model loop stops starting new calls well before the deadline.
+# waits approximately 15 minutes for an engine ("Limits" in How Autonomous Replies works), and retries a timeout or a throttled engine until its
+# RetryTimeMinutes runs out (the Reply action's page). The model loop stops starting new calls well
+# before the deadline.
 DEADLINE_SECONDS = float(os.environ.get("DEADLINE_SECONDS", "50"))
 # A requested issue is sent only with this long left before the deadline: the connect and read
 # timeouts of issue_sender.SES_CLIENT_CONFIG, then one model call to write the reply
@@ -115,8 +127,10 @@ MAX_HISTORY_ENTRIES = 12
 MAX_HISTORY_CHARS = 2000
 MAX_LATEST_CHARS = 4000
 
-# The Reply action's limits on a response.
-MAX_BODY_BYTES = 256 * 1024
+# The Reply action's limits on a response: "up to 256 KB of UTF-8 data" in each body, taken here as
+# 256,000 bytes, and a context value of "up to 256 printable US-ASCII characters" (the Reply
+# action's page, "Reply engine response").
+MAX_BODY_BYTES = 256_000
 MAX_CONTEXT_VALUE_CHARS = 256
 
 TIERS = ("member", "subscriber", "guest")
@@ -493,7 +507,7 @@ def handle(event: Mapping[str, Any], *, answer, readers=None, members=None, hand
         return {"disposition": "NO_REPLY"}
 
     sender = sender_address(mail, message)
-    # Before the fixed reply below, which would go to the Reply-To too.
+    # Before the fixed reply below, so such an email gets no reply at all.
     if replies_elsewhere(mail, message, sender):
         logger.info("No reply to message %s: its Reply-To names an address other than the From", message_id)
         return {"disposition": "NO_REPLY"}
@@ -720,8 +734,9 @@ def reply_response(reply: str, request: str, booking_ids: Sequence[str], tier: s
     room = MAX_BODY_BYTES - len(ending.encode("utf-8"))
     body = reply.encode("utf-8")[:room].decode("utf-8", errors="ignore") + ending
 
-    # Later rules in the rule set can match these as X-SES-CONTEXT-* headers. Values must be
-    # printable ASCII and at most 256 characters, or the Reply action drops them.
+    # Later rules in the same rule-set run can match these as X-SES-CONTEXT-* headers (the message
+    # threading page, "Using conditions and alternate actions"). The Reply action ignores an entry
+    # whose value isn't printable ASCII of at most 256 characters (the Reply action's page).
     context = {
         "route": "automatic" if request in AUTOMATIC_REQUESTS else "human-review",
         "request": request,
@@ -817,10 +832,11 @@ def sender_address(mail: Mapping[str, Any], message: Message) -> str:
 def replies_elsewhere(mail: Mapping[str, Any], message: Message, sender: str) -> bool:
     """True when the email has a Reply-To that isn't the single From address.
 
-    The Reply action sends the answer to the single mailbox in the Reply-To, or to the From when
-    there is none, if its domain passed SPF or DKIM in alignment. The agent acts for the From
-    address, so an answer that went to the Reply-To could give someone who can send as the
-    reader's domain the reader's bookings at another address there.
+    The agent acts for the From address, so it answers only mail whose reply address is the
+    reader's. The Reply action sends the answer to the From address, or to a Reply-To address that
+    was a recipient of the email the reader replied to ("Safeguards" in How Autonomous Replies
+    works). SES adds no context and no previousReplies to the event of such an email (the reply
+    engine contract).
     """
     headers = (mail.get("commonHeaders") or {}).get("replyTo")
     if not isinstance(headers, Sequence) or isinstance(headers, str):
@@ -833,9 +849,11 @@ def replies_elsewhere(mail: Mapping[str, Any], message: Message, sender: str) ->
 def log_previous_replies(ses: Mapping[str, Any], message_id: str, prefix: str = "") -> None:
     """Logs how many earlier answers the event carries in previousReplies, never their text.
 
-    The event carries previousReplies when the Reply action's configuration set archives to an
-    active archive, with one entry for each email sent to the reader so far in the conversation, the
-    newsletter included. Neither engine reads them: the conversation is kept in the readers table.
+    The event carries previousReplies, the plain text of the five most recent emails SES sent to the
+    sender in the conversation, up to 2 MB, when the email is a threaded reply whose Reply-To equals
+    its From and the Reply action names a configuration set that archives to an active archive (the
+    reply engine contract). Neither engine reads them: the
+    conversation is kept in the readers table.
     """
     previous = ses.get("previousReplies")
     count = len(previous) if isinstance(previous, Sequence) and not isinstance(previous, str) else None

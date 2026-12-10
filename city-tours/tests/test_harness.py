@@ -159,7 +159,7 @@ class HooksTest(unittest.TestCase):
         self.assertFalse([line for line in logs.output if "bytes: content" in line])
 
     def test_an_email_the_hooks_cant_read_clears_the_earlier_email_of_the_session(self):
-        # The Reply action reuses a session for the emails of a conversation.
+        # The Reply action reuses one session for the turns of each recipient's thread in a conversation.
         self.decide(invocation(ses_event("Book the food walk")))
         self.assertTrue(self.emails.get_session(SESSION)["verified"])
         self.decide(invocation(ses_event("A long email"), truncated=True))
@@ -411,7 +411,7 @@ class ReplyReadingTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIsNone(check.parse_reply(text))
 
-    def test_the_session_id_is_the_reply_actions(self):
+    def test_the_session_id_is_named_from_the_message_id(self):
         self.assertRegex(check.session_id(MESSAGE_ID), r"^ses-reply-[0-9a-f]{64}$")
 
 

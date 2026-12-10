@@ -21,8 +21,10 @@ private-driver tours in Boston, Massachusetts, USA, and in Paris, France. Its ne
 them, and readers reply to it. A reader can ask about any tour, then book a day and time, all by
 email. Club members get perks, and anyone can join the club by email.
 
-The Reply action of Amazon SES Autonomous Replies calls an agent on Amazon Bedrock AgentCore Runtime
-directly with each email. The agent checks who wrote it, answers from the tour catalog and its
+[Amazon SES Autonomous Replies](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies.html) uses [message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html):
+each email sent through a configuration set gets a Reply-To that brings the reply to a Mail Manager
+rule set. The rule set's [Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply) calls an agent on
+Amazon Bedrock AgentCore Runtime directly with each email. The agent checks who wrote it, answers from the tour catalog and its
 knowledge files, and books and cancels tours in Amazon DynamoDB. It uses Claude Haiku 5.5 through
 Amazon Bedrock. When a reader needs a person, the agent emails the concierge for club members, or
 the team for everyone else. That email says what the reader asked and what the agent answered.
@@ -53,12 +55,12 @@ harness option's in `agentcore_harness/`.
 
 `scripts/setup_ses.py` then creates the SES and Mail Manager resources that connect email to the
 runtime, or to the harness with `--engine harness`. It takes the From address from the stack's
-`FromAddress` output. It signs the calls for the Reply action and message threading itself, so it
-works with any SDK release. See "Connect SES".
+`FromAddress` output. It needs a boto3 with message threading and the Reply action, such as 1.44.22
+or later. CloudFormation can't describe either yet. See "Connect SES".
 
 | Resource | Purpose |
 |---|---|
-| Rule set | Two rules: answer, then archive. |
+| Rule set | Two rules: answer, then archive. The SES guide says to put Reply before Archive, so the archive stores each email with its conversation link. |
 | Configuration set | Message threading: every email sent with it gets a Reply-To that brings the reply back to the rule set. |
 | IAM role | The Reply action's: invoke this runtime, or the harness with `--engine harness`, and send the answer from your domain. SES can use it only for this rule set. |
 | Traffic policy, ingress point, MX record | Only with `--scope outbound-and-inbound`: new email to a receiving subdomain reaches the rule set too. |
@@ -74,25 +76,29 @@ including email to the From address when it is at the receiving subdomain. See
 [a new email](docs/diagrams/agentcore_runtime/README.md#c-a-new-email-through-the-ingress-point) and
 "Connect SES".
 
-Mail Manager checks each email before it calls the engine. It doesn't call the engine, and sends
-nothing, for an email whose From or Reply-To domain doesn't align with a domain that passed SPF or
-DKIM. The same goes for automatic, list, or bulk mail: an empty envelope sender, `Auto-Submitted`
-other than `no`, a `List-*` header, `X-Auto-Response-Suppress`, `X-SES-Auto-Reply`, or `Precedence`
-`bulk`, `list`, or `junk`. It sends
-the answer from the Reply action's From address to the single mailbox in the email's Reply-To, or in
-its From when there is no Reply-To. The engine can change neither.
+Mail Manager checks each email before it calls the engine ("Safeguards" in
+[How Autonomous Replies works](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html)). It answers only an email that passes DKIM or SPF aligned
+with its From domain, or one that comes through an ingress point that authenticates senders. When
+it answers at the email's Reply-To address, that domain must be authenticated too. It doesn't call
+the engine, and sends nothing, for automatic, list, or bulk mail: an empty envelope sender,
+`Auto-Submitted` other than `no`, a `List-Id`, `List-Unsubscribe` or `List-Post` header,
+`X-Auto-Response-Suppress`, `X-SES-Auto-Reply`, `Precedence` `bulk`, `list`, or `junk`, or an email
+already marked as an SES automatic reply. It sends one answer for each email, from the Reply
+action's From address to the email's From address. For a reply to email you sent, it answers the
+Reply-To address instead only when that address was a recipient of your email. An email without
+exactly one From mailbox gets no answer
+([Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)). The engine can change neither the sender nor the recipient.
 
 Inside the runtime, `agent/inbound.py` runs before and after the model. Steps 1 to 3 repeat or
-tighten most of Mail Manager's checks. Step 1 doesn't repeat the `List-*`,
+tighten most of Mail Manager's checks. Step 1 doesn't repeat the list-header,
 `X-Auto-Response-Suppress` and `X-SES-Auto-Reply` checks, so for those the sample relies on Mail
 Manager:
 
 1. Mail no person wrote, such as an out-of-office reply or a bounce, gets `NO_REPLY`, which sends
    nothing and lets the later rules still run.
 2. An email whose Reply-To names an address other than the From gets `NO_REPLY`, and no handover.
-   The Reply action would send the answer to the Reply-To, and the agent acts for the From address.
-   An answer about a reader's bookings could then reach another address on the reader's domain. A
-   Reply-To that is the From address, in any case, is answered as usual.
+   The agent acts for the From address, so it answers only mail whose reply address is the reader's
+   own. A Reply-To that is the From address, in any case, is answered as usual.
 3. Only a single From address whose domain passed DMARC is answered. Any other email gets a fixed
    reply and never reaches the model. With `requireSenderAuth` set to `false`, the model also
    answers a single From address whose domain didn't pass DMARC. In that case, the tools that act
@@ -146,7 +152,8 @@ Manager:
    Article 50 of the EU AI Act requires an AI system that interacts with people to tell them so,
    unless that is obvious. Change `AI_NOTICE` in
    `agent/inbound.py` for your own company.
-10. The answer goes back in the format the Reply action accepts:
+10. The answer goes back in the format the Reply action accepts ("Reply engine response" in the
+    [Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)):
 
 ```
 {"disposition": "REPLY", "body": {"text": "..."},
@@ -159,9 +166,11 @@ cannot do, or a question none of its sources answers. It is `human-review` too w
 unsubscribe: the model labels the answer `unsubscribe`, or calls the `unsubscribe` tool, which
 refuses, whatever label it gives the answer. Nothing opts such a sender out, so a person gets the
 request (see "Handing a reader to a person"). `request` is then `other`, unless the label already
-sends the email to a person (`private_quote` or `other`), which stays. The Reply action passes the
-context to later rules in the rule set as `X-SES-CONTEXT-*` headers, so a rule you add can act on
-it. The fixed replies and the apology have `route` `human-review` too, with `request` `other`. As a
+sends the email to a person (`private_quote` or `other`), which stays. Mail Manager makes the
+context available to later rules in the same run of the rule set, which can match it as
+`X-SES-CONTEXT-*` headers, such as `X-SES-CONTEXT-ROUTE`, so a rule you add can act on it. The value
+is the one the engine returned, not a header the sender wrote ("Using conditions and alternate
+actions" in [message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html)). The fixed replies and the apology have `route` `human-review` too, with `request` `other`. As a
 result, a rule that matches the route also gets the emails that got a fixed reply, which the agent
 hands to no person.
 
@@ -191,9 +200,9 @@ the text the guardrail matched, which can hold personal data.
 
 Each check makes up to three attempts, each with 5 seconds to connect and 10 for a response, so one
 can take over 45 seconds. With the runtime, when the guardrail can't be reached, the email goes to a
-person, as for any failure, so nothing unchecked is sent. The reader gets the apology only if the
-failed check ends before the Reply action stops waiting. A check of the answer, after the model
-loop, might not end by then. With the harness, a
+person, as for any failure, so nothing unchecked is sent. The Reply action waits approximately 15
+minutes for the engine ("Limits" in [How Autonomous Replies works](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html)), so the reader gets the apology even after a check of the answer that takes its full
+time. With the harness, a
 check of the email that can't be made, or that takes longer than the `before_invocation` hook's
 10-second timeout, fails the hook. The hook's failure mode is deny, so the email gets no reply and
 no person gets it. Deny applies "when the function times out, returns an error, or returns an
@@ -239,13 +248,13 @@ came from the address it shows" (step 2 below says why). Use the runtime for lon
 | The model loop | `agent/main.py` | The harness, from its configuration |
 | A long conversation | Answered at any length: the runtime reads the whole SES event | From the 4th email of a conversation, with this sample's archive, the SES event is too big for the hooks, and every answer is the fixed reply: see step 2 below |
 | Automated mail | `NO_REPLY`, in code | A `before_invocation` hook stops the invocation, so the email gets no reply, except in an SES event too big for the hook to read: see step 2 below |
-| A Reply-To that names another address | `NO_REPLY`, in code, counted as `ReplySkipped` | The `before_invocation` hook stops the invocation, so the email gets no reply, counted as `ReplyFailed` with `Reason` `EngineFailure` (see "Watch the Reply action"). In an SES event too big for the hook to read, the fixed reply goes to the Reply-To: see step 2 below |
+| A Reply-To that names another address | `NO_REPLY`, in code, counted as `ReplySkipped` | The `before_invocation` hook stops the invocation, so the email gets no reply, counted as `ReplyFailed` with `Reason` `EngineFailure` (see "Watch the Reply action"). In an SES event too big for the hook to read, the email gets the fixed reply: see step 2 below |
 | Who a tool acts for | The reader code found by the From address. The tools that act for a reader refuse without a DMARC `PASS` (`TourTools.run` in `agent/tours.py`) | A `before_tool_call` hook refuses any call that doesn't name the recorded sender and message, and refuses the tools that act for a reader unless `before_invocation` recorded a DMARC `PASS` for the session, whatever `requireSenderAuth` says. The tools function runs any tool but `unverified_reply` only when the message record `before_invocation` wrote names the email it is given |
 | A sender who failed DMARC | With `requireSenderAuth` set to `true` (the default), a fixed reply, in code. With `false`, the model answers, the tools that act for a reader refuse, and the email isn't added to the reader's conversation | With `true`, every tool but `unverified_reply` is refused, and the model copies the fixed reply from it. With `false`, as in the runtime |
 | The guardrail on the email | Checked in `agent/inbound.py`, before the model | Checked in the `before_invocation` hook, which stops the invocation for a prompt attack. The hook checks only the subject and the new text, and the model reads the whole SES event: see step 2 below. For an email stopped for its topic or content, the hook allows only `start_email` and `unverified_reply`, and the tools function refuses the `agent/tours.py` tools. `start_email` returns the fixed reply, and the model copies it. If a `finish_reply` call for such an email reaches the tools function, which the hook doesn't allow, it returns the fixed reply and stores nothing, hands nothing over, and opts nobody out, as the runtime does |
 | The guardrail on the answer | Checked in code before it is sent | Checked in code by `finish_reply` |
 | The AI notice, history, and handover | Added in code | Added in code by `finish_reply`, and the model copies its answer as its final message |
-| The answer's format | Built in code | The model's final message must be the JSON alone: a code fence or a sentence around it fails the email |
+| The answer's format | Built in code | The Reply action needs the model's final message to contain the response JSON, and the instructions ask for the JSON alone |
 
 ![A reply with the harness: the reader replies to the Reply-To on the MAIL FROM domain; the Reply action calls the harness with the SES event; the hooks function stops automated mail, a Reply-To that names another address and prompt attacks, with the guardrail, and records the verified sender; the harness calls the model and, through the gateway, the tools function, which reads and writes DynamoDB, has the guardrail check the answer, and builds the response; the model copies it as its final message, which SES sends in the same thread; a handover email goes to the concierge or team; the archive keeps every email](docs/diagrams/agentcore_harness/reply-flow.png)
 
@@ -282,16 +291,17 @@ How the harness answers an email:
    Reply-To names another address, asks the guardrail nothing, and records no sender. The model
    still reads the whole event, unchecked. Every tool but `unverified_reply` is then refused, and the
    instructions tell the model to send that tool's fixed reply, "We couldn't confirm it came from
-   the address it shows". As a result, a reader whose domain passed DMARC gets it too, and so does
-   automated mail, and the reply goes to the email's Reply-To. The hook clears the session's record
-   for such an event. The Reply action reuses one session for the emails of a conversation, and an
-   earlier email's sender would otherwise apply.
+   the address it shows". As a result, a reader whose domain passed DMARC gets it too, and so do
+   automated mail that Mail Manager doesn't skip and an email whose Reply-To names another address.
+   The hook clears the session's record for such an event. The Reply action reuses one engine
+   session for the turns and retries of each recipient's thread in a conversation
+   ([reply engine contract](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-reply-engine.html)), and an earlier email's sender would otherwise apply.
 
    The limit is fixed: the harness has no setting for it. With this sample's archive on the
-   configuration set, the event carries `previousReplies`, the text of each email sent to the reader
-   earlier in the conversation, up to five. Each answer's text includes the quote SES adds below it,
-   which holds the earlier thread, so each entry is larger than the one before, and the 4th email of
-   a conversation is the first that doesn't fit. Without the archive, the event carries no
+   configuration set, the event carries `previousReplies`, the plain text of the five most recent
+   emails SES sent to the reader in the conversation, up to 2 MB
+   ([reply engine contract](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-reply-engine.html)), so it grows with each turn. With this
+   sample's answers, the 4th email of a conversation is the first that doesn't fit. Without the archive, the event carries no
    `previousReplies`, but it still grows with each email, because mail apps quote the thread, so a
    longer conversation passes the limit too. So does a single email with a large attachment.
 3. The model calls `start_email`, which gives it what the runtime puts in its prompt. It gets the
@@ -332,7 +342,7 @@ npx cdk deploy -c harness=true                  # or "harness": true in cdk.cont
 python3 scripts/run_harness_check.py            # the archive check, as the Reply action would ask
 python3 scripts/run_harness_check.py --impersonate
 python3 scripts/run_harness_check.py --dmarc-fail  # the fixed reply, so requireSenderAuth must be true
-python3 scripts/setup_ses.py --update-rules --engine harness   # stops if the Region lacks the engine
+python3 scripts/setup_ses.py --update-rules --engine harness   # the harness as the Reply action's engine
 python3 scripts/setup_ses.py --update-rules --engine runtime   # back to the runtime
 ```
 
@@ -409,7 +419,7 @@ the runtime may send" above describes:
 - A requested issue (see "Asking for an issue by email") is a new email through the threading
   configuration set, so a reply to it starts a conversation of its own. The Reply action's answer
   goes in the same thread, with at most five attachments of five types and 256 KB for each of `text`
-  and `html`. An issue is about 400 to 500 KB with its images.
+  and `html` ("Reply engine response" in the [Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)). An issue is about 400 to 500 KB with its images.
 
 Set the addresses in "Configure" (questions 4 to 7 of `configure.py`): `teamEmail`, and
 `conciergeEmail` for club members, who go to the team when it isn't set. The handover email comes
@@ -807,10 +817,10 @@ passes its check. The sections after this one explain each step.
 2. **Install the tools.** `npm ci`, then `python3 -m pip install -U boto3`, in a virtual
    environment if you like.
 
-   **Check:** `node --version` is 20 or later, and this ends with `True True`:
+   **Check:** `node --version` is 20 or later, and this ends with `True True True True`:
 
    ```bash
-   python3 -c "import boto3; s = boto3.session.Session(); print(boto3.__version__, 'Attachments' in s.client('sesv2').meta.service_model.shape_for('Message').members, 'bedrock-agentcore' in s.get_available_services())"
+   python3 -c "import boto3; s = boto3.session.Session(); m = lambda name, shape: s.client(name).meta.service_model.shape_for(shape).members; print(boto3.__version__, 'Attachments' in m('sesv2', 'Message'), 'MessageThreading' in m('sesv2', 'TrackingOptions'), 'Reply' in m('mailmanager', 'RuleAction'), 'bedrock-agentcore' in s.get_available_services())"
    ```
 3. **Check the model.** The default is Claude Haiku 5.5 in your Region's geography: `us.`, `eu.`,
    or `apac.anthropic.claude-haiku-5-5`.
@@ -969,8 +979,15 @@ When you're done with it, see "Clean up".
 
 - An AWS account and credentials with administrator permissions. The stack and the setup script
   create IAM roles.
-- A Region with SES Autonomous Replies and Mail Manager. The setup script stops if the
-  configuration set is created without message threading.
+- A Region where Amazon Bedrock AgentCore Runtime runs microVMs V2 (ARM64), and, for the harness
+  option, the AgentCore harness ([Supported AWS Regions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-regions.html) in the AgentCore guide).
+  Autonomous Replies is available in every Region where SES is
+  ([prerequisites and considerations](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-prerequisites.html)). The setup script stops if the configuration set is
+  created without message threading.
+- Any SES pricing. `scripts/setup_ses.py` sets up through the SES and Mail Manager APIs, which
+  work with any SES pricing plan and with à la carte pricing. Only the console's Autonomous Replies
+  setup wizard and dashboard need a pricing plan (Essentials, Pro or Enterprise)
+  ([prerequisites and considerations](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-prerequisites.html)).
 - Access to Claude Haiku 5.5 in Amazon Bedrock. An account's first use of an Anthropic model
   requires submitting use case details in the Bedrock console.
 - A Region that the Amazon Bedrock guide's "Supported Regions for cross-Region guardrail
@@ -985,10 +1002,11 @@ When you're done with it, see "Clean up".
   domain SES verified itself, the domain of an email address SES verified, or a parent of either,
   such as `example.com`. Verify the parent domain, and give neither the subdomain nor the From
   address an identity of its own.
-- Node.js 20 or later and the AWS CLI v2. Python 3, and a recent boto3 for the scripts. The
-  newsletter sends its images as SES v2 attachments, and `scripts/run_archive_check.py` needs the
-  `bedrock-agentcore` client. Step 2's check shows whether boto3 has both, and
-  `pip install -U boto3` gives both. The offline tests need only Python 3, and skip the parts that
+- Node.js 20 or later and the AWS CLI v2. Python 3, and a recent boto3 for the scripts, such as
+  1.44.22 or later. `scripts/setup_ses.py` and the console need message threading and the Reply
+  action, the newsletter sends its images as SES v2 attachments, and `scripts/run_archive_check.py`
+  needs the `bedrock-agentcore` client. Step 2's check shows whether boto3 has all four, and
+  `pip install -U boto3` gives them. The offline tests need only Python 3, and skip the parts that
   need boto3, Node.js, or `npm ci`.
 
 ## Configure
@@ -1118,8 +1136,12 @@ See [what deployment and setup create](docs/diagrams/agentcore_runtime/README.md
 `scripts/setup_ses.py` creates the rule set, the Reply action's role, the threading configuration
 set, and the rules. It first checks that the stack, the identity, and the names are all in order.
 The role may send with `ses:SendEmail` and `ses:SendRawEmail`, from the identity and through the
-threading configuration set. The Reply action's send needs both: with `ses:SendEmail` alone, it
-fails the answer, counted as `ReplyFailed` with `Reason` `SESRejected`. Pick a scope:
+threading configuration set, as the role that the console's setup wizard creates may ("Resources
+that Autonomous Replies sets up" in [How Autonomous Replies works](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html), which describes each of
+these resources). "Required permissions" in the [Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply) lists `ses:SendEmail` only,
+but with `ses:SendEmail` alone the Reply action fails every answer, counted as `ReplyFailed` with
+`Reason` `SESRejected`.
+Pick a scope:
 
 | Scope | What reaches the agent |
 |---|---|
@@ -1146,12 +1168,16 @@ python3 scripts/setup_ses.py
   address, the script stops with `--from <address> isn't the stack's fromAddress, <fromAddress>.`,
   because the issues readers ask for and the handover emails come from `fromAddress`.
   `--from-name`, `--reply-prefix`, and `--reply-name` set the display name and the
-  Reply-To address's prefix and display name. The script records the From address in
+  Reply-To address's prefix and display name. The prefix takes up to 16 letters, digits, hyphens,
+  or underscores, starting and ending with a letter or digit, and the display name up to 64
+  characters. The script records the From address in
   `.ses-setup.json`, and `--update-rules` keeps it. After you change `fromAddress` and deploy,
   `--update-rules` stops with `Nothing was changed: .ses-setup.json records <old address>, ...`
   and changes nothing: run `--teardown`, then the setup again.
 - Put the From address at the receiving subdomain. A reply normally goes to the Reply-To address
-  SES sets, but iCloud Mail on the web replies to the From address instead. At
+  SES sets, but some mail apps, such as iCloud Mail on the web, reply to the From address instead.
+  That reply follows the From domain's own mail routing ("From and Reply-To addresses" in
+  [message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html)). At
   the receiving subdomain, such a reply still reaches the agent, as a new email from a reader it
   knows. With `outbound` only, it goes to the From address's own mailbox, so use one a person
   reads. The script notes it when the From address is elsewhere. Handover emails come from the
@@ -1239,7 +1265,8 @@ send from a page in your browser instead of these commands, see
 has not opted out, one email each, with the SES v2 `SendEmail` operation. Guests don't get it.
 The From address and the threading configuration set come from `.ses-setup.json`, so SES sets
 each email's Reply-To to an address that brings the reply back to the agent. Leave out
-`--reply-to`: SES replaces a Reply-To that the request sets with the threading address.
+`--reply-to`: SES replaces a Reply-To that the request sets with the threading address
+([message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html)).
 
 Before it sends anything or gives the agent the issue's text, it renders every reader's version
 and reads the account's `SendQuota`, with botocore's usual retries. It stops with
@@ -1343,7 +1370,7 @@ Each part of the page, and the command it replaces:
 
 | In the console | From the command line |
 |---|---|
-| **SES setup**, read from AWS when the page opens and each time you press Refresh: the account's sending status and quota ("N of M sent in the last 24 hours", or "N sent in the last 24 hours, with no daily limit"), the identity SES sends the From address under, with whether it is verified, its DKIM status, and its MAIL FROM domain, the threading configuration set, the rule set's rules and their engine, the ingress point, the stack's runtime, model, and guardrail, and the readers in each tier | `aws sesv2 get-account`, `aws sesv2 get-email-identity`, `.ses-setup.json`, and the stack's outputs. For the configuration set's threading and the rule set's Reply action, the page signs its own requests, as `setup_ses.py` does |
+| **SES setup**, read from AWS when the page opens and each time you press Refresh: the account's sending status and quota ("N of M sent in the last 24 hours", or "N sent in the last 24 hours, with no daily limit"), the identity SES sends the From address under, with whether it is verified, its DKIM status, and its MAIL FROM domain, the threading configuration set, the rule set's rules and their engine, the ingress point, the stack's runtime, model, and guardrail, and the readers in each tier | `aws sesv2 get-account`, `aws sesv2 get-email-identity`, `aws sesv2 get-configuration-set`, `aws mailmanager get-rule-set`, `.ses-setup.json`, and the stack's outputs. The configuration set and rule set cards need a boto3 with message threading and the Reply action (step 2's check) |
 | **1. Choose the issue**: any issue under `newsletter/`, previewed in the subscriber or the member version | `python3 scripts/send_newsletter.py --issue paris-02 --dry-run --tier member --preview preview.html` |
 | **2. Choose the readers**: tick them in the readers table, which holds everyone `seed_data.py` loaded from your CSV files and everyone who has emailed the agent. Search by address or name | `python3 scripts/send_newsletter.py --issue paris-02 --to ann@example.com --to bob@example.com` |
 | **Select everyone who gets the newsletter** | `python3 scripts/send_newsletter.py --issue paris-02` |
@@ -1602,12 +1629,12 @@ guardrail. They don't check what the real guardrail detects. Among them:
   domain in each status, in any case and with or without a trailing dot. SES would refuse every send
   with `BehaviorOnMxFailure` `REJECT_MESSAGE` before the MAIL FROM domain is verified, so the script
   stops in that case too. It stops when `--from` names an address other than the stack's
-  `FromAddress` output, and `--update-rules` stops when `.ses-setup.json` records another one. Its
-  signed requests open only `https:` URLs. Those checks, the `PreflightTest`,
-  `StackFromAddressTest`, and `SignedApiTest` tests and the `--update-rules` test, need botocore,
-  for the errors their stand-in AWS clients raise. Without botocore,
+  `FromAddress` output, and `--update-rules` stops when `.ses-setup.json` records another one. It
+  stops when boto3 lacks message threading or the Reply action. The `PreflightTest` and
+  `StackFromAddressTest` tests, the `--update-rules` test, and the test of an older boto3 need
+  botocore, for the errors their stand-in AWS clients raise. Without botocore,
   `python3 -I -m unittest discover -s tests -p test_setup.py` gives
-  `Ran 41 tests ... OK (skipped=14)`.
+  `Ran 39 tests ... OK (skipped=12)`.
 - `tests/test_console.py`: the console's reading of recipients, who gets which version, and the
   archive check of a pasted answer. It also covers the checks on each request to the console's
   server (the `Host`, the token, `Sec-Fetch-Site`, and a POST's `Content-Length`). The tests run
@@ -1635,13 +1662,14 @@ test, by hand. An automated one is not written yet.
 ## Watch the Reply action
 
 The Reply action publishes three metrics to Amazon CloudWatch, in the `AWS/SES/MailManager`
-namespace, each a count to read as a `Sum`:
+namespace, each a count to read as a `Sum`
+([Monitor and troubleshoot rule sets](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-monitoring.html)):
 
 | Metric | Counts | `Reason` |
 |---|---|---|
 | `ReplySent` | Answers sent | None |
-| `ReplySkipped` | Emails that got no answer, with no failure | `UnauthenticatedSender`, `AutoSubmitted`, `EngineNoReply`, `EngineCloseConversation` |
-| `ReplyFailed` | Emails the Reply action failed on | `SESRejected`, `EngineFailure` |
+| `ReplySkipped` | Emails that got no answer, with no failure | `UnauthenticatedSender`, `AutoSubmitted`, `EngineNoReply`, `EngineStop`, `EngineCloseConversation` |
+| `ReplyFailed` | Emails the Reply action failed on | `SESRejected`, `EngineFailure`, `InvalidPayload` |
 
 Each is published for the account with no dimensions, and for each rule set with `RuleSetId`. A
 skipped or failed email is also counted with `RuleSetId` and `Reason`. This sample's `NO_REPLY` is
@@ -1662,7 +1690,10 @@ In the rule set's logs, a skipped answer has `action_status` `SUCCESS` too, with
 doesn't mean an answer went out.
 
 With the harness, an email the `before_invocation` hook stops is a failure, not a skip: the Reply
-action counts it as `ReplyFailed` with `Reason` `EngineFailure`. So with the harness, an alarm on
+action counts it as `ReplyFailed` with `Reason` `EngineFailure`. A harness turn that doesn't finish
+with a valid response is a permanent engine error ("Failure behavior" in the
+[Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)), and the rule's `ActionFailurePolicy`, `CONTINUE`, lets the archive rule
+still run. So with the harness, an alarm on
 `ReplyFailed` also counts automated mail, a Reply-To of another address, and prompt attacks. An
 alarm on the runtime's `ReplyFailed` doesn't.
 
@@ -1674,8 +1705,9 @@ alarm on the runtime's `ReplyFailed` doesn't.
   unsubscribe, or get an issue as a reader. Their email isn't added to the reader's conversation, so
   it can't set up an action for the reader's next email. The model still answers them with that
   reader's first name, tier, and history, and `list_my_bookings` shows that reader's bookings. The
-  Reply action sends that answer to the email's Reply-To, or to its From when there is none. So the
-  runtime and the harness give no answer to an email whose Reply-To names another address.
+  Reply action sends that answer to the From address, or to a Reply-To address that was a recipient
+  of the email you sent ([How Autonomous Replies works](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html)). The runtime and the harness give
+  no answer to an email whose Reply-To names another address.
 - The runtime and the harness trust their caller. Both take the DMARC verdict from the event: the
   runtime in `agent/inbound.py`, the harness in its `before_invocation` hook. Anyone allowed to call
   `InvokeAgentRuntime` on the runtime, or `InvokeHarness` on the harness, can claim to be any
@@ -1700,10 +1732,12 @@ alarm on the runtime's `ReplyFailed` doesn't.
   it is answered again. Subscribing in one doesn't undo a club join made by the other. `subscribe`
   changes the stored tier only of a guest, in the same write as the newsletter fields.
 - Replying to an older email: each email from the conversation has its own Reply-To address, and a
-  reply to any of them reaches the agent. The newsletter asks readers to reply to the latest email.
+  reply to any of them reaches the agent for 60 days after SES sent that email ("Limits" in
+  [How Autonomous Replies works](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html)). The newsletter asks readers to reply to the latest email.
 - Mail apps that ignore Reply-To: Autonomous Replies brings a reply to the agent through the
-  Reply-To address SES sets. iCloud Mail on the web replies to the From address instead, for the
-  newsletter and for the agent's answers. Send from the receiving subdomain, as
+  Reply-To address SES sets. A reply to the From address instead, which iCloud Mail on the web sends
+  for the newsletter and for the agent's answers, follows the From domain's own mail routing
+  ("From and Reply-To addresses" in [message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html)). Send from the receiving subdomain, as
   "Connect SES" says, so those replies reach the agent too. A person's reply to a handover email can
   go to its From address in the same way. So set `handoverFrom` outside the receiving subdomain (see
   "Handing a reader to a person").
@@ -1751,8 +1785,12 @@ alarm on the runtime's `ReplyFailed` doesn't.
   either case, only the label hands the email over. It is handed over as an unsubscribe for
   `unsubscribe`, under its own name for `private_quote` or `other`, and not at all for another
   label, such as `newsletter`. The newsletter has no `List-Unsubscribe` header.
-- The harness suits short conversations only. Its hooks get at most 64 KiB of the SES event, and the
-  harness has no setting to change that. With this sample's archive, every answer from the 4th
+- SES answers up to 30 replies from each reader in one conversation, and refuses the next with
+  `550 5.7.1 Delivery not authorized`. It keeps the threading state of each email for 60 days, so a
+  reply to an email older than that isn't answered ("Limits" in
+  [How Autonomous Replies works](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html)).
+- The harness suits short conversations only. Its hooks get at most 64 KiB of the SES event
+  ([reply engine contract](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-reply-engine.html)), and the harness has no setting to change that. With this sample's archive, every answer from the 4th
   email of a conversation on is the fixed reply "We couldn't confirm it came from the address it
   shows", and a single email with a large attachment can pass the limit too. See "The harness
   option".

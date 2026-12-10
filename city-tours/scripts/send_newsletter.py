@@ -65,8 +65,7 @@ NEWSLETTER_TIERS = ("member", "subscriber")
 # sesv2 model in botocore 1.44.12), so the SDK's retry after a timeout could send a reader a second
 # copy. A send gives up after 5 seconds without a connection, or 10 without a
 # response. scripts/console.py sends with the same settings. Both make their boto3 reads, such as
-# GetAccount, with clients that keep botocore's retries. console.py reads the configuration set and
-# the rule set with setup_ses.SignedApi, which makes one attempt.
+# GetAccount, with clients that keep botocore's retries.
 # Not handled: a slow upload. Each request carries the issue's images, about 500 KB for boston-01 and
 # 410 KB for paris-02. urllib3 writes the request with the connect timeout on the socket, and sets the
 # read timeout once the write returns, which is when the operating system has buffered the rest

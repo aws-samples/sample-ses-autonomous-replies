@@ -25,7 +25,7 @@ resource names. The agent runs on an AgentCore harness. The other diagrams here 
 step by step.
 
 - **A1.** Your application sends a newsletter or a transactional email through Amazon SES, with
-  Autonomous Replies turned on in the configuration set.
+  a configuration set that has [message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html).
 - **A2.** SES gives the email a reply address for this conversation, and delivers it.
 - **B1.** The recipient replies from their own email app.
 - **B2.** SES finds the conversation from the reply address, and passes the reply to a Mail Manager
@@ -129,13 +129,14 @@ step.
   `city-tours-rules`.
 - **B3.** The rule set runs its rules in order.
   - **B3a.** The rule `answer-every-email` has no conditions. Its Reply action, with the harness as
-    its engine, calls `InvokeHarness` with one user message, the SES event as JSON, in a session
-    named `ses-reply-` and 64 hex characters. The Reply action reuses one session for the emails of
-    a conversation, and `harness_hooks` rewrites the session's record for each email.
+    its engine, calls `InvokeHarness` with one user message, the SES event as JSON. The Reply action
+    reuses one engine session for the turns and retries of each recipient's thread in a conversation
+    ([reply engine contract](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-reply-engine.html)), and `harness_hooks` rewrites the
+    session's record for each email.
   - **B3b.** Before the model runs, the `before_invocation` hook sends the request to the Lambda
     function `harness_hooks`. It denies mail no person wrote, and an email whose Reply-To names an
-    address other than the From, where the Reply action would send the answer, so the invocation
-    stops and nothing is sent. A hook gets at most 64 KiB of the request, and `harness_hooks` reads nothing from an SES
+    address other than the From, because the tools act for the From address, so the invocation
+    stops and nothing is sent. A hook gets at most 64 KiB of the request ([reply engine contract](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-reply-engine.html)), and `harness_hooks` reads nothing from an SES
     event that doesn't fit: neither this check nor the guardrail's (B3c) runs, and no sender is
     recorded. Only `unverified_reply` then runs (B3f), and the model copies its fixed reply. That
     holds for mail no person wrote too, and for a sender whose domain passed DMARC.
@@ -187,8 +188,9 @@ step.
   - **B3k.** `finish_reply` asks the guardrail to check the answer. An answer it stops is replaced by
     the apology, and the email goes to a person, with the name of the filter that stopped it.
   - **B3l.** The model copies `finish_reply`'s response as its final message, and the Reply action
-    reads it: the response JSON alone, ending with `end_turn`. A code fence or any other text fails
-    the email. The Reply action sends the answer through `city-tours-threading`.
+    reads it. The last assistant message of a completed turn must contain the response JSON, or the
+    Reply action fails ([Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)), and the instructions ask
+    for the JSON alone. The Reply action sends the answer through `city-tours-threading`.
   - **B3m.** The answer arrives in the reader's thread, with a new Reply-To for their next reply.
 - **B4.** The rule `archive-every-email` keeps the email in the archive.
 - **D1.** When the answer needs a person, `finish_reply` sends a handover email through SES. With
@@ -238,7 +240,7 @@ Only with `setup_ses.py --scope outbound-and-inbound --engine harness`.
 
 ## What `npx cdk deploy -c harness=true` and `setup_ses.py --engine harness` create
 
-![Deploy and connect with the harness: npx cdk deploy -c harness=true creates the stack with the runtime, the harness, the gateway, the two Lambda functions, the guardrail, the tables, the members address list, the archive and the log groups; setup_ses.py --engine harness checks that the Region takes a harness engine, then creates the threading configuration set, the rule set with the harness engine and the Reply action's role, and with the inbound scope the traffic policy, ingress point and MX record](deploy-and-connect.png)
+![Deploy and connect with the harness: npx cdk deploy -c harness=true creates the stack with the runtime, the harness, the gateway, the two Lambda functions, the guardrail, the tables, the members address list, the archive and the log groups; setup_ses.py --engine harness reads the stack's outputs, then creates the threading configuration set, the rule set with the harness engine and the Reply action's role, and with the inbound scope the traffic policy, ingress point and MX record](deploy-and-connect.png)
 
 - **S1.** `scripts/build_harness.py` writes `agent/harness_prompt.txt` and `agent/harness_tools.json`,
   from `agent/system_prompt.md`, `agent/harness_instructions.md` and the tools.
@@ -255,8 +257,7 @@ Only with `setup_ses.py --scope outbound-and-inbound --engine harness`.
 - **S3.** `scripts/setup_ses.py --engine harness` reads the stack's outputs, and takes the From
   address from `FromAddress`, which is `fromAddress`. Its preflight checks the account, the stack,
   the sending identity and the names.
-- **S4.** It checks that the Region's Reply action takes a harness engine, and stops before creating
-  anything if it doesn't. Then it creates each part, recording it in `.ses-setup.json`:
+- **S4.** It creates each part, recording it in `.ses-setup.json`:
   - **S4a.** the rule set `city-tours-rules`, empty;
   - **S4b.** the Reply action's role `city-tours-reply-action`, allowed `InvokeHarness` and
     `InvokeAgentRuntime` on the harness;

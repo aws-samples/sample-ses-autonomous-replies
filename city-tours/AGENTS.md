@@ -36,11 +36,11 @@ result, and what you'll do about any that fail.
 | Check | How | What to do if it fails |
 |---|---|---|
 | Tools | `node --version` (20 or later), `npm --version`, `aws --version` (v2), `python3 --version` | Ask the person to install what's missing |
-| boto3 | `python3 -c "import boto3; s = boto3.session.Session(); print(boto3.__version__, 'Attachments' in s.client('sesv2', region_name='us-east-1').meta.service_model.shape_for('Message').members, 'bedrock-agentcore' in s.get_available_services())"` must end with `True True` | Offer a virtual environment with `pip install -U boto3`. Older releases lack SES v2 attachments (the newsletter) and the `bedrock-agentcore` client (the archive check) |
+| boto3 | `python3 -c "import boto3; s = boto3.session.Session(); m = lambda name, shape: s.client(name, region_name='us-east-1').meta.service_model.shape_for(shape).members; print(boto3.__version__, 'Attachments' in m('sesv2', 'Message'), 'MessageThreading' in m('sesv2', 'TrackingOptions'), 'Reply' in m('mailmanager', 'RuleAction'), 'bedrock-agentcore' in s.get_available_services())"` must end with `True True True True` | Offer a virtual environment with `pip install -U boto3`, which gives 1.44.22 or later. Older releases lack SES v2 attachments (the newsletter), message threading and the Reply action (`setup_ses.py` and the console), or the `bedrock-agentcore` client (the archive check) |
 | Account and Region | `aws sts get-caller-identity`. Ask which Region to use | Confirm both with the person before going on |
 | The shell's Region | `export AWS_REGION=<region> AWS_DEFAULT_REGION=<region>`, then `python3 -c "import boto3; print(boto3.Session().region_name)"` | CDK and the AWS CLI read `AWS_REGION`, boto3 reads `AWS_DEFAULT_REGION`. With only one set, the scripts and CDK use different Regions |
 | CDK bootstrap | `aws cloudformation describe-stacks --stack-name CDKToolkit` | Plan `npx cdk bootstrap` in step 6 |
-| Autonomous Replies in the Region | Check the SES documentation's Region list for Autonomous Replies and Mail Manager | Stop if the Region doesn't have it, and suggest one that does |
+| Autonomous Replies and AgentCore in the Region | Autonomous Replies is available in every Region where SES is ([prerequisites and considerations](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-prerequisites.html)). The agent needs AgentCore Runtime with microVMs V2 (ARM64) in the Region, and the harness option needs the AgentCore harness ([Supported AWS Regions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-regions.html) in the AgentCore guide). `aws mailmanager list-rule-sets` answers in a Region with Mail Manager | Stop if the Region lacks any of them, and suggest another Region. `setup_ses.py` stops if the configuration set it creates has no message threading: then run `--teardown` and choose another Region |
 | The model | See "Choosing the model" | Agree a model with the person |
 | The guardrail in the Region | The Amazon Bedrock guide's "Supported Regions for cross-Region guardrail inference" lists the Region as a source Region for the profile of its geography, such as `eu.guardrail.v1:0` | The guardrail's Standard tier needs that profile. Stop, and suggest a Region that has it |
 | SES account | `aws sesv2 get-account` | See "SES in the target Region" |
@@ -102,8 +102,8 @@ Then:
    with `aws sesv2 put-account-details`.
 
 **The From address's identity.** It must be verified, with DKIM `SUCCESS`. A custom MAIL FROM
-domain with `SUCCESS` is strongly recommended: the agent's Reply-To addresses are on the MAIL FROM
-domain, and replies come back through it. Tell the person the identity's `MailFromDomainStatus`
+domain with `SUCCESS` is strongly recommended, as [message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html) says: the
+agent's Reply-To addresses are on the MAIL FROM domain, and replies come back through it. Tell the person the identity's `MailFromDomainStatus`
 and `BehaviorOnMxFailure`: `aws sesv2 get-email-identity --email-identity <domain> --query MailFromAttributes`.
 - **When something is missing:** explain what, then offer to build it.
   1. Create the domain identity with Easy DKIM: `aws sesv2 create-email-identity --email-identity <domain>`.
@@ -262,7 +262,7 @@ in `cdk.json` (see the preflight).
 | Setting | Rules |
 |---|---|
 | Scope and receiving subdomain (`scope`, `receivingDomain`) | Recommend `outbound-and-inbound`, with the From address on the receiving subdomain. The subdomain must receive no other mail, and must not be the MAIL FROM domain. It must also not be a domain SES verified itself, the domain of an email address SES verified, or a parent of either, such as your main domain. It needs an MX record, which `setup_ses.py` adds in Route 53 with `--hosted-zone-id`, or prints. `setup_ses.py` refuses the MAIL FROM domain, verified or not. It also refuses the domain of the identity that covers the From address, and every parent of it, and then says what to use instead, never the MAIL FROM domain. It doesn't check the account's other identities: list them with `aws sesv2 list-email-identities` |
-| From address (`fromAddress`) | On the verified domain from the SES checks, or a subdomain of it, which needs no verification of its own. Recommend an address at the receiving subdomain, such as `city-tours@tours.example.com`: iCloud Mail on the web is one of the mail apps that reply to the From address and ignore the Reply-To. SES's bounce and complaint notices go to the From address too, so there they reach the agent, and only the archive keeps them: see "Then deploy". With `outbound` only, use an address a person reads. `setup_ses.py` takes it from the stack, and stops if `--from` gives another |
+| From address (`fromAddress`) | On the verified domain from the SES checks, or a subdomain of it, which needs no verification of its own. Recommend an address at the receiving subdomain, such as `city-tours@tours.example.com`: some mail apps, such as iCloud Mail on the web, reply to the From address and ignore the Reply-To, and such a reply follows the From domain's own mail routing. SES's bounce and complaint notices go to the From address too, so there they reach the agent, and only the archive keeps them: see "Then deploy". With `outbound` only, use an address a person reads. `setup_ses.py` takes it from the stack, and stops if `--from` gives another |
 | Team address (`teamEmail`) | Without a team address, club members are handed over only when the concierge address is set, and for anyone else the runtime only logs it. Can be the same as the concierge address. Verified, if in the sandbox |
 | Concierge address (`conciergeEmail`) | The handover email has what the reader wrote and what the agent answered. Verified, if in the sandbox |
 | Handover From address (`handoverFrom`) | With `outbound-and-inbound`, recommend one, such as `agents@example.com`: a reply to a handover's From address then reaches a person, not the agent. With `outbound`, leave it unset: the From address is then one a person reads. Check its domain as the preflight checks the From address's: `setup_ses.py` checks only the From address's identity, and a handover SES refuses is only logged |
@@ -302,9 +302,8 @@ into its final message, so the notice isn't guaranteed.
 For the harness, answer `harness` to question 11 of "The settings", which sets `"harness": true`
 in `cdk.context.json` for `npx cdk deploy`. Then run `scripts/run_harness_check.py` and its
 `--impersonate` and `--dmarc-fail` cases. `--dmarc-fail` expects the fixed reply, which needs
-`requireSenderAuth` true, the default. Connect it with `setup_ses.py --engine harness` only when
-that command's own check finds the harness engine in the Region; until then, tell the person it
-isn't available there yet.
+`requireSenderAuth` true, the default. Connect it with `setup_ses.py --engine harness`, or with
+`setup_ses.py --update-rules --engine harness` after a setup with the runtime.
 
 ## When it's done
 

@@ -24,7 +24,7 @@ resource names. The agent runs on AgentCore Runtime. The other diagrams here sho
 step by step.
 
 - **A1.** Your application sends a newsletter or a transactional email through Amazon SES, with
-  Autonomous Replies turned on in the configuration set.
+  a configuration set that has [message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html).
 - **A2.** SES gives the email a reply address for this conversation, and delivers it.
 - **B1.** The recipient replies from their own email app.
 - **B2.** SES finds the conversation from the reply address, and passes the reply to a Mail Manager
@@ -111,10 +111,11 @@ step.
   - **B3a.** The rule `answer-every-email` has no conditions. Its Reply action, using the role
     `city-tours-reply-action`, sends the email to the AgentCore runtime as an SES event:
     `Records[0].ses`, with the mail, the receipt (including its DMARC verdict) and the raw message.
-    Mail Manager doesn't call the runtime for automatic, list or bulk mail, or for a From or Reply-To
-    domain that doesn't align with a passing SPF or DKIM result. In the runtime, `inbound.py` checks
-    again, and checks who wrote: an email whose Reply-To names an address other than the From gets
-    NO_REPLY, because the Reply action would send the answer there. It finds the reader and their
+    Mail Manager doesn't call the runtime for automatic, list or bulk mail, or when it can't validate
+    the reply's destination with a passing DKIM signature or SPF check
+    ([Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)). In the runtime, `inbound.py` checks again,
+    and checks who wrote: an email whose Reply-To names an address other than the From gets
+    NO_REPLY, because the agent acts for the From address. It finds the reader and their
     tier in the readers table. A sender whose domain didn't pass DMARC gets a fixed reply, unless `requireSenderAuth` is
     `false`. Then the model answers them, but `book_tour`, `cancel_booking`, `join_club`,
     `subscribe`, `unsubscribe` and `send_issue` refuse, and their email isn't added to the reader's

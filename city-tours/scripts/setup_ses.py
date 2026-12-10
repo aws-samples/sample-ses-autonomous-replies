@@ -19,9 +19,7 @@ handover emails come from fromAddress, so the answers and the newsletter come fr
 Engines (--engine):
     runtime   (the default) The AgentCore runtime runs agent/main.py, with its checks in code.
     harness   The AgentCore harness, deployed with npx cdk deploy -c harness=true. Its tools and
-              hooks are agent/harness_tools.py and agent/harness_hooks.py. The Reply action
-              accepts it only in Regions that have the harness engine; setup stops before
-              creating anything when it doesn't.
+              hooks are agent/harness_tools.py and agent/harness_hooks.py.
 
 Scopes:
     outbound              (the default) Every email the sample sends, the newsletter and the
@@ -51,8 +49,12 @@ Every resource is recorded in .ses-setup.json beside this folder's cdk.json, as 
 created, so --teardown removes exactly those, after a failed run too. scripts/send_newsletter.py
 reads its From address and configuration set from that file.
 
-The Reply action and message threading are not in every SDK release yet, so the calls that
-set them are signed and sent here directly. Everything else uses boto3.
+It needs a boto3 with message threading and the Reply action, such as 1.44.22 or later, and stops
+before creating anything with an older one. The comments cite the SES Developer Guide's pages on
+Autonomous Replies, message threading and the Reply action:
+    https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html
+    https://docs.aws.amazon.com/ses/latest/dg/message-threading.html
+    https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply
 """
 
 from __future__ import annotations
@@ -63,17 +65,12 @@ import pathlib
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STATE_FILE = ROOT / ".ses-setup.json"
 SCOPES = ("outbound", "outbound-and-inbound")
 ENGINES = ("runtime", "harness")
-# What Mail Manager answers for an engine it doesn't know, such as AgentCoreHarness in a Region
-# without the harness engine.
-UNKNOWN_ENGINE = "exactly one reply engine must be specified"
 REPLY_RETRY_MINUTES = 60
 
 # Rule names, in the order the rule set runs them.
@@ -117,16 +114,15 @@ def trust_policy(account: str, rule_set_arn: str) -> dict:
 def engine_config(engine: str, outputs: dict[str, str]) -> dict:
     """The Reply action's Engine for the stack's runtime or harness."""
     if engine == "harness":
-        # No HarnessQualifier: the harness answers without one.
-        # Unverified: that the Reply action then calls the harness's DEFAULT endpoint.
+        # Without HarnessQualifier, AgentCore uses DEFAULT (the Reply action's page).
         return {"AgentCoreHarness": {"AgentHarnessArn": outputs["HarnessArn"]}}
     return {"AgentCoreRuntime": {"AgentRuntimeArn": outputs["RuntimeArn"], "RuntimeQualifier": "DEFAULT"}}
 
 
 def reply_policy(runtime_arn: str, identity_arn: str, configuration_set_arn: str, harness_arn: str = "") -> dict:
     if harness_arn:
-        # InvokeHarness needs both actions on the harness ARN (AgentCore harness, Security and access
-        # controls).
+        # A harness engine needs both actions on the harness (the Reply action's page,
+        # "Required permissions").
         invoke = {"Sid": "InvokeTheHarness", "Effect": "Allow",
                   "Action": ["bedrock-agentcore:InvokeHarness", "bedrock-agentcore:InvokeAgentRuntime"],
                   "Resource": [harness_arn]}
@@ -142,8 +138,11 @@ def reply_policy(runtime_arn: str, identity_arn: str, configuration_set_arn: str
         {
             "Sid": "SendTheAnswer",
             "Effect": "Allow",
-            # Both: with SendEmail alone, the Reply action fails the answer with ReplyFailed, reason
-            # SESRejected.
+            # Both, as in the role the console's setup wizard creates ("Resources that Autonomous
+            # Replies sets up", https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html).
+            # The Reply action's page lists ses:SendEmail only ("Required permissions"), but with
+            # ses:SendEmail alone the Reply action fails every answer, counted as ReplyFailed with
+            # Reason SESRejected (tested 2026-12-10).
             "Action": ["ses:SendEmail", "ses:SendRawEmail"],
             "Resource": [identity_arn, configuration_set_arn],
         },
@@ -154,15 +153,15 @@ def rules(*, reply_role: str, runtime_arn: str, from_header: str, configuration_
           archive_id: str, engine: dict | None = None) -> list[dict]:
     """The rule set's rules. Every rule runs for every email. engine defaults to the runtime."""
     # No rules send the emails the agent hands to a person to SNS topics. A rule after the Reply
-    # action can match the route the agent returns, as X-SES-CONTEXT-ROUTE, but the SNS action
-    # delivers the raw message as JSON, which a person can't read. The runtime emails the person
-    # instead.
+    # action can match the route the agent returns, as X-SES-CONTEXT-ROUTE (the message threading
+    # page, "Using conditions and alternate actions"), but the SNS action delivers the raw message as
+    # JSON, which a person can't read. The runtime emails the person instead.
     return [
         {"Name": REPLY_RULE, "Actions": [{"Reply": {
             # CONTINUE: an email the agent could not answer is still archived.
             "ActionFailurePolicy": "CONTINUE",
-            # How long a timed-out or throttled engine is retried. The default, 2,160 minutes, could
-            # bring an answer a day and a half after the question.
+            # How long a timed-out or throttled engine is retried. The default, 2,160 minutes (the Reply
+            # action's page), could bring an answer a day and a half after the question.
             "RetryTimeMinutes": REPLY_RETRY_MINUTES,
             "RoleArn": reply_role,
             "Engine": engine or {"AgentCoreRuntime": {"AgentRuntimeArn": runtime_arn, "RuntimeQualifier": "DEFAULT"}},
@@ -278,63 +277,17 @@ def identity_candidates(address: str) -> list[str]:
 
 # -- Talking to AWS ------------------------------------------------------------------------
 
-def https_opener() -> urllib.request.OpenerDirector:
-    """The handlers urlopen uses, less those for http:, ftp:, file: and data:, so a URL or a
-    redirect to anything but https: fails. urlopen would open those too (Bandit B310)."""
-    opener = urllib.request.OpenerDirector()
-    for handler in (urllib.request.ProxyHandler(), urllib.request.UnknownHandler(), urllib.request.HTTPSHandler(),
-                    urllib.request.HTTPDefaultErrorHandler(), urllib.request.HTTPRedirectHandler(),
-                    urllib.request.HTTPErrorProcessor()):
-        opener.add_handler(handler)
-    return opener
+def sdk_problem(sesv2, mailmanager) -> str:
+    """Why these boto3 clients can't set or read message threading and the Reply action, or "" when
+    they can. An older botocore leaves out the fields it doesn't know, in requests and answers."""
+    threading = "MessageThreading" in sesv2.meta.service_model.shape_for("TrackingOptions").members
+    reply = "Reply" in mailmanager.meta.service_model.shape_for("RuleAction").members
+    if threading and reply:
+        return ""
+    import botocore
 
-
-class SignedApi:
-    """SES and Mail Manager requests signed with Signature Version 4, for the fields the
-    installed SDK may not know yet: message threading and the Reply action."""
-
-    def __init__(self, session, region: str):
-        self.session = session
-        self.region = region
-
-    def _send(self, method: str, url: str, body: dict | None, headers: dict) -> dict:
-        from botocore.auth import SigV4Auth
-        from botocore.awsrequest import AWSRequest
-
-        data = json.dumps(body).encode("utf-8") if body is not None else None
-        request = AWSRequest(method=method, url=url, data=data, headers=headers)
-        SigV4Auth(self.session.get_credentials().get_frozen_credentials(), "ses", self.region).add_auth(request)
-        prepared = request.prepare()
-        outgoing = urllib.request.Request(prepared.url, data=prepared.body, headers=dict(prepared.headers), method=method)
-        try:
-            with https_opener().open(outgoing, timeout=30) as response:
-                text = response.read()
-        except urllib.error.HTTPError as error:
-            raise SetupError(f"{method} {url} failed with HTTP {error.code}: {error.read().decode('utf-8', 'replace')}") from None
-        return json.loads(text) if text else {}
-
-    def mail_manager(self, operation: str, body: dict) -> dict:
-        return self._send("POST", f"https://mail-manager.{self.region}.amazonaws.com/", body,
-                          {"Content-Type": "application/x-amz-json-1.0", "X-Amz-Target": f"MailManagerSvc.{operation}"})
-
-    def sesv2(self, method: str, path: str, body: dict | None = None) -> dict:
-        return self._send(method, f"https://email.{self.region}.amazonaws.com{path}", body,
-                          {"Content-Type": "application/json"})
-
-
-def harness_engine_accepted(api: SignedApi, account: str) -> bool:
-    """Whether Mail Manager in this Region takes a harness engine. Creates nothing: the rule set
-    named doesn't exist, so a known engine fails on that instead."""
-    body = {"RuleSetId": "rs-00000000000000000000000000", "Rules": [{"Name": "engine-check", "Actions": [{"Reply": {
-        "ActionFailurePolicy": "CONTINUE", "RoleArn": f"arn:aws:iam::{account}:role/engine-check",
-        "Engine": {"AgentCoreHarness": {
-            "AgentHarnessArn": f"arn:aws:bedrock-agentcore:{api.region}:{account}:harness/engine_check"}},
-        "FromEmailAddress": "engine-check@example.com", "ConfigurationSetName": "engine-check"}}]}]}
-    try:
-        api.mail_manager("UpdateRuleSet", body)
-    except SetupError as error:
-        return UNKNOWN_ENGINE not in str(error)
-    return True
+    return (f"botocore {botocore.__version__} doesn't have message threading and the Reply action. "
+            "Run python3 -m pip install -U boto3: 1.44.22 or later has both.")
 
 
 def load_state() -> dict:
@@ -411,18 +364,13 @@ def list_all(call, key: str) -> list[dict]:
 
 # -- Setup -----------------------------------------------------------------------------------
 
-def require_engine(engine: str, outputs: dict[str, str], stack_name: str, api: SignedApi, account: str) -> None:
-    """Stops when the stack or the Region can't take the engine."""
-    if engine != "harness":
-        return
-    if "HarnessArn" not in outputs:
+def require_engine(engine: str, outputs: dict[str, str], stack_name: str) -> None:
+    """Stops when the stack has no harness for --engine harness."""
+    if engine == "harness" and "HarnessArn" not in outputs:
         raise SetupError(f"Stack {stack_name} has no harness. Deploy it with npx cdk deploy -c harness=true.")
-    if not harness_engine_accepted(api, account):
-        raise SetupError(f"The Reply action in {api.region} doesn't accept a harness engine yet. "
-                         "Use --engine runtime, or wait for the harness engine to reach this Region.")
 
 
-def preflight(args, clients, region: str, api: SignedApi | None = None) -> dict:
+def preflight(args, clients, region: str) -> dict:
     """Reads the account, the stack and the sending identity, and stops on anything that
     would make setup fail halfway, or SES refuse to send from the From address. Creates nothing."""
     from botocore.exceptions import ClientError
@@ -436,8 +384,7 @@ def preflight(args, clients, region: str, api: SignedApi | None = None) -> dict:
     missing = [key for key in needed if key not in outputs]
     if missing:
         raise SetupError(f"Stack {args.stack_name} has no {', '.join(missing)} output. Deploy this version of the stack.")
-    if api is not None:
-        require_engine(args.engine, outputs, args.stack_name, api, account)
+    require_engine(args.engine, outputs, args.stack_name)
 
     sending = clients["sesv2"].get_account()
     notes = []
@@ -488,10 +435,15 @@ def preflight(args, clients, region: str, api: SignedApi | None = None) -> dict:
                          f"SES uses amazonses.com as the MAIL FROM domain. Unverified: that the Reply-To addresses "
                          f"are then on {mail_from_domain}.")
     elif not custom:
-        notes.append(f"{identity[0]} has no custom MAIL FROM domain, so Reply-To addresses are on {mail_from_domain}.")
+        # Message threading puts the Reply-To addresses on the custom MAIL FROM domain, and the message
+        # threading page recommends one "for a branded and replyable address". It doesn't say where
+        # they are without one.
+        notes.append(f"{identity[0]} has no custom MAIL FROM domain, which the SES guide recommends for message "
+                     f"threading. Unverified: that the Reply-To addresses are then on {mail_from_domain}.")
     receiving = (args.receiving_domain or "").lower().rstrip(".")
     if args.scope == "outbound-and-inbound" and receiving and from_domain != receiving:
-        # iCloud Mail on the web replies to the From address, not the Reply-To.
+        # A reply sent to the From address follows that domain's own mail routing, not message
+        # threading (the message threading page, "From and Reply-To addresses").
         notes.append(f"Some mail apps reply to the From address and ignore the Reply-To. Their replies to "
                      f"{args.from_address} reach the agent only if that address is delivered to the ingress "
                      f"point. Send from an address at {receiving} instead, such as city-tours@{receiving}.")
@@ -548,9 +500,8 @@ def wait_for_role(iam, role_name: str) -> None:
     time.sleep(15)
 
 
-def setup(args, session, clients, region: str) -> None:
-    api = SignedApi(session, region)
-    found = preflight(args, clients, region, api)
+def setup(args, clients, region: str) -> None:
+    found = preflight(args, clients, region)
     outputs, account = found["outputs"], found["account"]
     for note in found["notes"]:
         print(f"Note: {note}")
@@ -578,7 +529,7 @@ def setup(args, session, clients, region: str) -> None:
     print(f"1. Rule set {taken['ruleSet']}")
     rule_set_id = mailmanager.create_rule_set(ClientToken=str(uuid.uuid4()), RuleSetName=taken["ruleSet"], Rules=[])["RuleSetId"]
     state.set("ruleSetId", rule_set_id)
-    rule_set_arn = api.mail_manager("GetRuleSet", {"RuleSetId": rule_set_id})["RuleSetArn"]
+    rule_set_arn = mailmanager.get_rule_set(RuleSetId=rule_set_id)["RuleSetArn"]
     state.set("ruleSetArn", rule_set_arn)
 
     print(f"2. IAM role {taken['replyRole']}")
@@ -592,18 +543,18 @@ def setup(args, session, clients, region: str) -> None:
         harness_arn=outputs["HarnessArn"] if args.engine == "harness" else "")))
 
     print(f"3. Configuration set {taken['configurationSet']}, with message threading")
-    api.sesv2("POST", "/v2/email/configuration-sets", configuration_set_request(
+    clients["sesv2"].create_configuration_set(**configuration_set_request(
         taken["configurationSet"], rule_set_arn, args.reply_prefix, args.reply_name, outputs["ArchiveArn"]))
     state.set("configurationSet", taken["configurationSet"])
-    threading = api.sesv2("GET", f"/v2/email/configuration-sets/{taken['configurationSet']}") \
+    threading = clients["sesv2"].get_configuration_set(ConfigurationSetName=taken["configurationSet"]) \
         .get("TrackingOptions", {}).get("MessageThreading", {})
     if threading.get("Status") != "ENABLED":
         raise SetupError(f"The configuration set was created without message threading: {threading or 'none'}. "
-                         "Is Autonomous Replies enabled for this account and Region? Run --teardown.")
+                         "Is message threading available in this Region? Run --teardown.")
 
     print("4. The rules: answer, archive")
     wait_for_role(iam, taken["replyRole"])
-    write_rules(api, rule_set_id, rules(reply_role=reply_role, runtime_arn=outputs["RuntimeArn"], from_header=from_header,
+    write_rules(mailmanager, rule_set_id, rules(reply_role=reply_role, runtime_arn=outputs["RuntimeArn"], from_header=from_header,
                                         configuration_set=taken["configurationSet"], archive_id=outputs["ArchiveId"],
                                         engine=engine))
 
@@ -615,22 +566,24 @@ def setup(args, session, clients, region: str) -> None:
           f"the From address and configuration set {taken['configurationSet']} from there.")
 
 
-def write_rules(api: SignedApi, rule_set_id: str, new_rules: list[dict]) -> None:
+def write_rules(mailmanager, rule_set_id: str, new_rules: list[dict]) -> None:
     """Replaces every rule in the rule set, then prints the names it holds."""
+    from botocore.exceptions import ClientError
+
     for attempt in range(4):
         try:
-            api.mail_manager("UpdateRuleSet", {"RuleSetId": rule_set_id, "Rules": new_rules})
+            mailmanager.update_rule_set(RuleSetId=rule_set_id, Rules=new_rules)
             break
-        except SetupError as error:
+        except ClientError as error:
             # A role that was just created can be refused until IAM has propagated it.
             if attempt == 3 or "role" not in str(error).lower():
                 raise
             time.sleep(15)
-    saved = [rule["Name"] for rule in api.mail_manager("GetRuleSet", {"RuleSetId": rule_set_id}).get("Rules", [])]
+    saved = [rule["Name"] for rule in mailmanager.get_rule_set(RuleSetId=rule_set_id).get("Rules", [])]
     print(f"   {', '.join(saved)}")
 
 
-def update_rules(session, clients, region: str, engine_name: str | None = None) -> None:
+def update_rules(clients, region: str, engine_name: str | None = None) -> None:
     """Rewrites the recorded rule set's rules with this script's. With engine_name, switches the Reply action's
     engine, and the role's permission with it."""
     from botocore.exceptions import ClientError
@@ -644,11 +597,10 @@ def update_rules(session, clients, region: str, engine_name: str | None = None) 
     problem = recorded_from_problem(state.get("fromAddress", ""), outputs)
     if problem:
         raise SetupError(f"Nothing was changed: {problem}")
-    api = SignedApi(session, region)
     previous = state.get("engine", "runtime")
     engine_name = engine_name or previous
     account = state.get("account")
-    require_engine(engine_name, outputs, state.get("stackName"), api, account)
+    require_engine(engine_name, outputs, state.get("stackName"))
     reply_role = clients["iam"].get_role(RoleName=state.get("replyRole"))["Role"]["Arn"]
     # Before the rules, so the role can invoke the new engine when the first email arrives.
     identity = state.get("identity") or from_domain_of(state.get("fromAddress"))
@@ -661,7 +613,7 @@ def update_rules(session, clients, region: str, engine_name: str | None = None) 
         print(f"Engine: {previous} -> {engine_name}")
         wait_for_role(clients["iam"], state.get("replyRole"))
     print(f"Rule set {state.get('ruleSetId')}:")
-    write_rules(api, state.get("ruleSetId"), rules(
+    write_rules(clients["mailmanager"], state.get("ruleSetId"), rules(
         reply_role=reply_role, runtime_arn=outputs["RuntimeArn"], from_header=state.get("fromHeader"),
         configuration_set=state.get("configurationSet"), archive_id=outputs["ArchiveId"],
         engine=engine_config(engine_name, outputs)))
@@ -823,8 +775,11 @@ def main() -> None:
         if args.teardown:
             teardown(clients)
             return
+        problem = sdk_problem(clients["sesv2"], clients["mailmanager"])
+        if problem:
+            raise SetupError(problem)
         if args.update_rules:
-            update_rules(session, clients, region, args.engine)
+            update_rules(clients, region, args.engine)
             return
         if not args.from_address:
             args.from_address = stack_from_address(clients["cloudformation"], args.stack_name)
@@ -836,7 +791,7 @@ def main() -> None:
             raise SetupError(f"{STATE_FILE.name} already records a setup. Run --teardown first, or remove the file "
                              "if you removed its resources yourself.")
         args.engine = args.engine or "runtime"
-        setup(args, session, clients, region)
+        setup(args, clients, region)
     except SetupError as error:
         sys.exit(f"Stopped: {error}")
 

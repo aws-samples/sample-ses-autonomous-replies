@@ -217,9 +217,10 @@ def plan(entries: list[dict], readers_table, add_new: bool) -> list[dict]:
 class Console:
     """What the page asks for. The AWS clients and tables are passed in, so the tests can fake them."""
 
-    def __init__(self, state: dict, outputs: dict, *, ses, mailmanager, api, dynamodb, sleep=time.sleep,
+    def __init__(self, state: dict, outputs: dict, *, ses, mailmanager, dynamodb, sleep=time.sleep,
                  now=lambda: datetime.now(timezone.utc), issues_dir: pathlib.Path = newsletter.ISSUES_DIR,
-                 cannot_send: str = "", expected_code=None, cannot_check: str = "", sender=None):
+                 cannot_send: str = "", expected_code=None, cannot_check: str = "", sender=None,
+                 cannot_read_threading: str = ""):
         self.state, self.outputs = state, outputs
         # sender sends the emails, with one attempt at each. ses makes the reads, which keep
         # botocore's retries: a read can't send anything twice. Without sender, ses sends too.
@@ -227,10 +228,13 @@ class Console:
         # Why this console can't send, such as a boto3 without SES v2 attachments, or "". The
         # setup and the previews still work.
         self.cannot_send = cannot_send
+        # Why ses and mailmanager can't read message threading and the Reply action, from
+        # setup_ses.sdk_problem, or "". An older botocore leaves out the fields it doesn't know.
+        self.cannot_read_threading = cannot_read_threading
         # A function that returns the archive check code a reply should end with now, and why there
         # is none when it is None.
         self.expected_code, self.cannot_check = expected_code, cannot_check
-        self.ses, self.mailmanager, self.api, self.dynamodb = ses, mailmanager, api, dynamodb
+        self.ses, self.mailmanager, self.dynamodb = ses, mailmanager, dynamodb
         self.sleep, self.now, self.issues_dir = sleep, now, issues_dir
 
     def table(self, output: str):
@@ -291,8 +295,10 @@ class Console:
                                      f"{mail_from.get('MailFromDomainStatus', '')}"]]
 
     def _configuration_set(self) -> list[list[str]]:
+        if self.cannot_read_threading:
+            raise RuntimeError(self.cannot_read_threading)
         name = self.state.get("configurationSet", "")
-        found = self.api.sesv2("GET", f"/v2/email/configuration-sets/{name}")
+        found = self.ses.get_configuration_set(ConfigurationSetName=name)
         threading = found.get("TrackingOptions", {}).get("MessageThreading", {})
         archive = found.get("ArchivingOptions", {}).get("ArchiveArn", "")
         return [["Name", name],
@@ -303,7 +309,9 @@ class Console:
                 ["Archive", archive.rsplit("/", 1)[-1] or "none"]]
 
     def _rule_set(self) -> list[list[str]]:
-        rule_set = self.api.mail_manager("GetRuleSet", {"RuleSetId": self.state.get("ruleSetId", "")})
+        if self.cannot_read_threading:
+            raise RuntimeError(self.cannot_read_threading)
+        rule_set = self.mailmanager.get_rule_set(RuleSetId=self.state.get("ruleSetId", ""))
         rows = [["Name", rule_set.get("RuleSetName", "")]]
         for rule in rule_set.get("Rules", []):
             actions = []
@@ -693,14 +701,17 @@ def main() -> None:
         expected_code, cannot_check = None, f"the stack has no output {error}. Run npx cdk deploy."
     except ImportError as error:
         expected_code, cannot_check = None, f"the agent's code under agent/ didn't load: {error}"
-    console = Console(state, outputs, ses=ses, sender=send_newsletter.ses_client(session),
-                      mailmanager=session.client("mailmanager"),
-                      api=setup_ses.SignedApi(session, state["region"]), dynamodb=session.resource("dynamodb"),
-                      cannot_send=cannot_send, expected_code=expected_code, cannot_check=cannot_check)
+    mailmanager = session.client("mailmanager")
+    cannot_read_threading = setup_ses.sdk_problem(ses, mailmanager)
+    console = Console(state, outputs, ses=ses, sender=send_newsletter.ses_client(session), mailmanager=mailmanager,
+                      dynamodb=session.resource("dynamodb"), cannot_send=cannot_send, expected_code=expected_code,
+                      cannot_check=cannot_check, cannot_read_threading=cannot_read_threading)
     if cannot_send:
         print(f"Note: {cannot_send} The page shows the setup and the previews, and won't send.")
     if cannot_check:
         print(f"Note: the page can't check archive check codes: {cannot_check}")
+    if cannot_read_threading:
+        print(f"Note: the page can't show the configuration set or the rule set: {cannot_read_threading}")
 
     token = secrets.token_urlsafe(32)
     try:

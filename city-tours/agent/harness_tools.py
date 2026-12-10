@@ -26,7 +26,8 @@ for a reader refuse unless DMARC passed. Only the hook ties the messageId to the
 it, a call that names another email from the same sender, even one answered before, passes these
 checks. start_email, finish_reply and unverified_reply return the response alone, which the model
 copies as its final message: given a wrapper such as {"finalMessage": {...}}, the model can copy the
-wrapper, and the Reply action then finds no disposition. Unverified: that the model copies the
+wrapper, and the Reply action then finds no disposition, a permanent engine error ("Failure behavior"
+in https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply). Unverified: that the model copies the
 response exactly every time. Its AI notice is in code, but a model that rewrites the
 JSON could drop it.
 """

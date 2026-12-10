@@ -1,7 +1,11 @@
 # Turn your newsletter into a conversation with Amazon SES Autonomous Replies and Amazon Bedrock AgentCore
 
-A sample for Amazon SES Autonomous Replies: a newsletter that readers reply to, answered in the
-same thread by an agent on Amazon Bedrock AgentCore Runtime. It deploys with the AWS Cloud
+A sample for [Amazon SES Autonomous Replies](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies.html): a newsletter that readers reply to, answered in the
+same thread by an agent on Amazon Bedrock AgentCore Runtime. SES
+[message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html) brings each reply to a
+Mail Manager rule set, whose
+[Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)
+calls the agent. It deploys with the AWS Cloud
 Development Kit (AWS CDK), a script that asks for the settings, and a setup script. You can run its
 tests before you connect it to real mail.
 

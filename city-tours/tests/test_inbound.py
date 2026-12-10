@@ -540,7 +540,7 @@ class InboundTest(unittest.TestCase):
         self.assertEqual(self.answer.calls, [])
 
     def test_a_reply_to_another_address_gets_no_reply(self):
-        # The Reply action would send the answer to the Reply-To, and the agent acts for the From.
+        # The agent acts for the From address, so it answers only mail whose reply address is the reader's.
         for reply_to in ("Bob <bob@example.com>", "ann@example.com, bob@example.com"):
             with self.subTest(reply_to=reply_to):
                 response = self.handle(event("What have I booked?", extra_headers=f"Reply-To: {reply_to}\r\n"))
@@ -556,7 +556,7 @@ class InboundTest(unittest.TestCase):
                 self.assertEqual(response["disposition"], "REPLY")
 
     def test_a_reply_to_elsewhere_gets_no_fixed_reply_either(self):
-        # The fixed reply for a sender without a DMARC pass would go to the Reply-To too.
+        # Not the fixed reply for a sender without a DMARC pass either.
         response = self.handle(event("Hello", dmarc="FAIL", extra_headers="Reply-To: bob@example.com\r\n"))
         self.assertEqual(response, {"disposition": "NO_REPLY"})
 

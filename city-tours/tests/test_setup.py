@@ -12,13 +12,11 @@ skipped without it.
 
 import argparse
 import json
-import os
 import pathlib
 import sys
 import tempfile
+import types
 import unittest
-import urllib.error
-import urllib.request
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -46,7 +44,7 @@ def built_rules():
 def settings(**changes):
     values = {"name": "city-tours", "reply_prefix": "city-tours", "from_name": "AnyCompany City Tours",
               "reply_name": "AnyCompany City Tours", "scope": "outbound", "from_address": "city-tours@example.com",
-              "receiving_domain": None, "hosted_zone_id": None}
+              "receiving_domain": None, "hosted_zone_id": None, "engine": "runtime"}
     return argparse.Namespace(**{**values, **changes})
 
 
@@ -73,28 +71,12 @@ HARNESS = f"arn:aws:bedrock-agentcore:eu-west-3:{ACCOUNT}:harness/city_tours_har
 OUTPUTS = {"RuntimeArn": RUNTIME, "HarnessArn": HARNESS}
 
 
-class FakeMailManager:
-    """Answers UpdateRuleSet as Mail Manager does in a Region with or without the harness engine."""
-
-    region = "eu-west-3"
-
-    def __init__(self, knows_harness):
-        self.knows_harness = knows_harness
-
-    def mail_manager(self, operation, body):
-        engine = body["Rules"][0]["Actions"][0]["Reply"]["Engine"]
-        if "AgentCoreHarness" in engine and not self.knows_harness:
-            raise setup.SetupError('POST failed with HTTP 400: {"Message":"Invalid Reply engine: exactly one reply '
-                                   'engine must be specified but were: 0"}')
-        raise setup.SetupError('POST failed with HTTP 400: {"Message":"Rule set does not exist: rs-0"}')
-
-
 class EngineTest(unittest.TestCase):
     def test_the_runtime_is_the_default_engine(self):
         self.assertEqual(setup.engine_config("runtime", OUTPUTS),
                          {"AgentCoreRuntime": {"AgentRuntimeArn": RUNTIME, "RuntimeQualifier": "DEFAULT"}})
 
-    def test_the_harness_engine_has_the_shape_of_the_coming_api(self):
+    def test_the_harness_engine_has_the_documented_shape(self):
         engine = setup.engine_config("harness", OUTPUTS)
         self.assertEqual(engine, {"AgentCoreHarness": {"AgentHarnessArn": HARNESS}})
         rules = setup.rules(reply_role="arn:reply", runtime_arn=RUNTIME, from_header="City Tours <t@example.com>",
@@ -110,16 +92,32 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(invoke["Resource"], [HARNESS])
         self.assertNotIn(RUNTIME, json.dumps(policy))
 
-    def test_the_check_tells_whether_the_region_takes_a_harness(self):
-        self.assertFalse(setup.harness_engine_accepted(FakeMailManager(knows_harness=False), ACCOUNT))
-        self.assertTrue(setup.harness_engine_accepted(FakeMailManager(knows_harness=True), ACCOUNT))
-
-    def test_the_harness_engine_needs_a_stack_with_a_harness_and_a_region_that_takes_it(self):
+    def test_the_harness_engine_needs_a_stack_with_a_harness(self):
         with self.assertRaisesRegex(setup.SetupError, "-c harness=true"):
-            setup.require_engine("harness", {"RuntimeArn": RUNTIME}, "Stack", FakeMailManager(True), ACCOUNT)
-        with self.assertRaisesRegex(setup.SetupError, "doesn't accept a harness engine yet"):
-            setup.require_engine("harness", OUTPUTS, "Stack", FakeMailManager(False), ACCOUNT)
-        setup.require_engine("runtime", {"RuntimeArn": RUNTIME}, "Stack", FakeMailManager(False), ACCOUNT)
+            setup.require_engine("harness", {"RuntimeArn": RUNTIME}, "Stack")
+        setup.require_engine("harness", OUTPUTS, "Stack")
+        setup.require_engine("runtime", {"RuntimeArn": RUNTIME}, "Stack")
+
+
+def sdk_client(shape: str, members: tuple[str, ...]):
+    """A boto3 client whose service model has the shape with these members, and no other shape."""
+    shapes = {shape: types.SimpleNamespace(members=dict.fromkeys(members))}
+    return types.SimpleNamespace(meta=types.SimpleNamespace(service_model=types.SimpleNamespace(
+        shape_for=shapes.__getitem__)))
+
+
+class SdkTest(unittest.TestCase):
+    def test_a_boto3_with_threading_and_the_reply_action_is_enough(self):
+        self.assertEqual(setup.sdk_problem(sdk_client("TrackingOptions", ("CustomRedirectDomain", "MessageThreading")),
+                                           sdk_client("RuleAction", ("Archive", "Reply"))), "")
+
+    @unittest.skipIf(ClientError is None, "botocore is not installed")
+    def test_a_boto3_without_either_stops_setup(self):
+        for sesv2, mailmanager in (
+                (sdk_client("TrackingOptions", ("CustomRedirectDomain",)), sdk_client("RuleAction", ("Archive", "Reply"))),
+                (sdk_client("TrackingOptions", ("MessageThreading",)), sdk_client("RuleAction", ("Archive",)))):
+            with self.subTest(sesv2=sesv2, mailmanager=mailmanager):
+                self.assertIn("pip install -U boto3: 1.44.22 or later", setup.sdk_problem(sesv2, mailmanager))
 
 
 class PolicyTest(unittest.TestCase):
@@ -134,7 +132,7 @@ class PolicyTest(unittest.TestCase):
                                    f"arn:aws:ses:eu-west-3:{ACCOUNT}:configuration-set/city-tours-threading")
         self.assertNotIn("*", json.dumps([statement["Resource"] for statement in reply["Statement"]]))
 
-    def test_the_reply_role_sends_with_send_email_only(self):
+    def test_the_reply_role_sends_with_send_email_and_send_raw_email(self):
         reply = setup.reply_policy(RUNTIME, f"arn:aws:ses:eu-west-3:{ACCOUNT}:identity/example.com",
                                    f"arn:aws:ses:eu-west-3:{ACCOUNT}:configuration-set/city-tours-threading")
         self.assertEqual([s["Action"] for s in reply["Statement"] if s["Sid"] == "SendTheAnswer"], [["ses:SendEmail", "ses:SendRawEmail"]])
@@ -356,7 +354,8 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual((found["mailFromDomain"], found["notes"]), ("tours.example.com", []))
         found = self.preflight(None)
         self.assertEqual((found["mailFromDomain"], found["notes"]), ("eu-west-3.amazonses.com", [
-            "example.com has no custom MAIL FROM domain, so Reply-To addresses are on eu-west-3.amazonses.com."]))
+            "example.com has no custom MAIL FROM domain, which the SES guide recommends for message threading. "
+            "Unverified: that the Reply-To addresses are then on eu-west-3.amazonses.com."]))
         for status in ("PENDING", "FAILED", "TEMPORARY_FAILURE"):
             with self.subTest(status=status):
                 found = self.preflight(status)
@@ -424,31 +423,10 @@ class RecordedFromAddressTest(unittest.TestCase):
             state_file = pathlib.Path(folder) / ".ses-setup.json"
             state_file.write_text(json.dumps(recorded), encoding="utf-8")
             with mock.patch.object(setup, "STATE_FILE", state_file), self.assertRaises(setup.SetupError) as stopped:
-                setup.update_rules(None, {"cloudformation": FakeAws({}, self.STACK)}, "eu-west-3")
+                setup.update_rules({"cloudformation": FakeAws({}, self.STACK)}, "eu-west-3")
             self.assertEqual(json.loads(state_file.read_text(encoding="utf-8")), recorded)
         self.assertTrue(str(stopped.exception).startswith(
             "Nothing was changed: .ses-setup.json records city-tours@example.com"), stopped.exception)
-
-
-@unittest.skipIf(ClientError is None, "botocore is not installed")
-class SignedApiTest(unittest.TestCase):
-    def test_only_https_urls_are_opened(self):
-        for url in ("file:///etc/hosts", "http://example.com/", "ftp://example.com/x", "data:,x"):
-            with self.subTest(url=url), self.assertRaisesRegex(urllib.error.URLError, "unknown url type"):
-                setup.https_opener().open(urllib.request.Request(url), timeout=1)
-
-    def test_a_signed_request_to_an_http_url_is_not_sent(self):
-        api = setup.SignedApi(fakes.offline_session(), "eu-west-3")
-        with self.assertRaisesRegex(urllib.error.URLError, "unknown url type: http"):
-            api._send("GET", "http://email.eu-west-3.amazonaws.com/v2/email/account", None, {})
-
-    def test_https_goes_through_the_proxy_the_environment_names(self):
-        # As with urlopen, a ProxyHandler is kept only when a proxy is set.
-        with mock.patch.dict(os.environ, {"HTTPS_PROXY": "http://proxy.example.com:3128"}):
-            handlers = setup.https_opener().handlers
-        self.assertTrue(any(isinstance(handler, urllib.request.HTTPSHandler) for handler in handlers))
-        proxies = [handler for handler in handlers if isinstance(handler, urllib.request.ProxyHandler)]
-        self.assertEqual(proxies[0].proxies.get("https"), "http://proxy.example.com:3128")
 
 
 class DocstringTest(unittest.TestCase):
