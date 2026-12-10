@@ -17,7 +17,7 @@ The harness option has its own set, in [../agentcore_harness/](../agentcore_harn
 
 ## How email flows, in brief
 
-![How email flows: your application sends an email through Amazon SES, which gives it a reply address for its conversation; a reply comes back to SES, which passes it to the Mail Manager rule set, whose Reply action asks the AI agent on AgentCore Runtime and sends its answer in the same thread; a new email to the receiving domain reaches the same rule set and agent through the Mail Manager ingress point, and its answer starts a new thread; the agent hands over to your team when a person is needed](mail-flow-overview.png)
+![How email flows: your application sends an email through Amazon SES, which gives it a reply address for its conversation; a reply comes back to SES, which passes it to the Mail Manager rule set, whose Reply action asks the AI agent on AgentCore Runtime and sends its answer in the same thread; a new email to the receiving domain reaches the same rule set and agent through the Mail Manager ingress point, and its answer starts a new thread, whose replies go to SES like any other reply; the agent hands over to your team when a person is needed](mail-flow-overview.png)
 
 The flows A to D for a reader new to Autonomous Replies: one colour for each flow, and no
 resource names. The agent runs on AgentCore Runtime. The other diagrams here show the same flows
@@ -35,7 +35,8 @@ step by step.
 - **C1.** Someone writes to an address at your receiving domain, not in reply to anything.
 - **C2.** A Mail Manager ingress point receives it, and passes it to the same rule set.
 - **C3.** The same agent answers it, with the same checks.
-- **C4.** SES sends the answer, which starts a new thread. A reply to it arrives as in B.
+- **C4.** SES sends the answer, which starts a new thread.
+- **C5.** A reply to the answer goes to SES at its reply address, and continues from B2.
 - **D1.** When the recipient needs a person, the agent emails your team, with a Reply-To of the
   recipient, so they can answer directly.
 
