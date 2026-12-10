@@ -1,0 +1,21 @@
+node_modules/
+cdk.out/
+cdk.context.json
+**/tests/results/
+__pycache__/
+.DS_Store
+
+# The development log stays local.
+CHANGELOG.md
+
+# Working notes stay local.
+local-notes/
+
+# Resources scripts/setup_ses.py created, for --teardown
+.ses-setup.json
+
+# The readers' files hold real addresses: keep them outside the repository. These catch a copy of
+# a template in data/examples/ filled in where it is; the templates stay tracked.
+city-tours/members.csv
+city-tours/newsletter_subscribers.csv
+city-tours/guests.csv

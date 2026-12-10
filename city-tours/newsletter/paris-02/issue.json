@@ -1,0 +1,61 @@
+{
+  "issue": 2,
+  "city": "Paris",
+  "title": "Magnificent Paris: Light, Romance, and the Table",
+  "subtitle": "Issue 2 steps from Boston's streets into the city of lights, where we'll chase romance and some of the best food in the world.",
+  "preheader": "This email talks back. Reply with any question about our Paris tours, or name a tour, a day and a group size and we'll book it.",
+  "banner": {
+    "heading": "This email talks back",
+    "text": "Bonjour! Hit reply and ask us anything about our Paris tours, prices or start times, or tell us the tour, the day and how many of you are coming. Our assistant books it in this thread, faster than you can say croissant."
+  },
+  "hero": {
+    "file": "images/hero.jpg",
+    "alt": "A glowing Paris skyline at golden hour, with the lit Eiffel Tower behind a bridge over the Seine."
+  },
+  "sections": [
+    {
+      "heading": "Welcome to Paris",
+      "image": {
+        "file": "images/section-1.jpg",
+        "alt": "The Eiffel Tower glowing at the end of a Paris street at dusk, with lit street lamps, cream apartment buildings and a café table with croissants in the foreground."
+      },
+      "blocks": [
+        {"p": "In our first issue we ate our way across Boston. This time we're crossing an ocean in spirit and heading to Paris."},
+        {"p": "Paris is a city of lights, a city of romance, and, for many of us, the home of the best food in the world. We want to explore it the way this newsletter explores every city, with tours that are unique, fun, and a little educational."}
+      ],
+      "reply": "Ready to go? Reply “Book the Market Food Walk in Paris on Sunday at 10:00 for 2” and we'll hold two seats at the tasting table. Not sure which tour fits your trip? Ask us. We love that question."
+    },
+    {
+      "heading": "Three ways to see the city",
+      "image": {
+        "file": "images/section-2.jpg",
+        "alt": "A glass of wine, cheese and a baguette on a table at a railing over the Seine, between pots of orange flowers, in evening light."
+      },
+      "blocks": [
+        {"p": "We'll build this journey around three lenses:"},
+        {"list": [
+          {"lead": "Light:", "text": "the glow of the city, and how it changes the way a street, a bridge, or a square feels as the day turns to evening."},
+          {"lead": "Romance:", "text": "the slow, unhurried moments that make Paris a place people dream about visiting."},
+          {"lead": "The table:", "text": "the food, which we think is the most honest way into any city and the one we'll linger over longest."}
+        ]}
+      ],
+      "reply": "Pick your lens and reply. Light: the City Highlights Bus Tour runs every day, with its last departure at 16:00. Romance: the Street Art Small-Group Walk takes eight people at most. The table: you know where to find the food walk. Tell us the tour, the day and the size of your group, and we'll check what's free."
+    }
+  ],
+  "tours": {
+    "heading": "Book a Paris tour by reply",
+    "image": {
+      "file": "images/research.jpg",
+      "alt": "A night-time Paris scene with a blue bicycle, an open route map, three macarons and the Eiffel Tower in the distance."
+    },
+    "intro": "The same six tours as in Boston, every one bookable by reply except the private driver trip, which our team quotes. Start times are Paris time. Found the one? Reply with its name, the day and the size of your group. C'est tout.",
+    "askExamples": [
+      "What's the earliest bus tour on Saturday for 2?",
+      "Are there vegetarian tastings on the food walk?",
+      "How much is the bike ride for four of us?",
+      "Quote me a Private Driver Day Trip to the castles for 4.",
+      "What have I booked?",
+      "Cancel my food walk on Sunday."
+    ]
+  }
+}

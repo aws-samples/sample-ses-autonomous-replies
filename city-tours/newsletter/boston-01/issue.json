@@ -1,0 +1,84 @@
+{
+  "issue": 1,
+  "city": "Boston",
+  "title": "Boston by Feet, Bike, Bus, and Mostly by Tummy",
+  "subtitle": "A compact, walkable eating tour of Boston that uses the city's history as the menu.",
+  "preheader": "This email talks back. Reply with any question about our Boston tours, or name a tour, a day and a group size and we'll book it.",
+  "banner": {
+    "heading": "This email talks back",
+    "text": "No forms, no apps, no hold music. Hit reply and ask us anything about our Boston tours, prices or start times, or tell us the tour, the day and how many of you are coming, and our assistant books it right here in this thread."
+  },
+  "hero": {
+    "file": "images/hero.jpg",
+    "alt": "An illustration of a wooden board of cream-topped pastries and a red lobster on a blue checked cloth, in front of a green park, the gold-domed State House and the city skyline."
+  },
+  "sections": [
+    {
+      "heading": "The one-day route: eat your way down the Freedom Trail",
+      "image": {
+        "file": "images/section-1.jpg",
+        "alt": "An illustration of a cup of black coffee, a pastry ring on a plate, and cream-topped and sugar-dusted pastries laid on red bricks."
+      },
+      "blocks": [
+        {"p": "Boston is small enough to eat across in a day, and the history sits right next to the food. Here is the order we like:"},
+        {"list": [
+          {"lead": "Morning, Beacon Hill and the Common:", "text": "coffee and a pastry, then a slow walk past the brick rowhouses."},
+          {"lead": "Midday, Haymarket and Faneuil Hall:", "text": "graze the market stalls, then take a look at Quincy Market's food hall. Share everything."},
+          {"lead": "Afternoon, the North End:", "text": "the city's Italian-American heart. Go for a long pasta lunch, then a cannoli, then an espresso."},
+          {"lead": "Evening, the waterfront or Chinatown:", "text": "seafood by the harbor, or dumplings and noodles a few blocks from the Common."}
+        ]},
+        {"p": "The Freedom Trail is a walking path of roughly 2.5 miles, and it conveniently threads through most of these stops."}
+      ],
+      "reply": "Want this route with a guide and ten tastings? Reply “Book the Market Food Walk in Boston on Saturday at 10:00 for 2” and your seats are saved. Saturday no good? Ask us what's free on another day."
+    },
+    {
+      "heading": "Feet, bike, bus: which one for which stretch",
+      "image": {
+        "file": "images/section-2.jpg",
+        "alt": "An illustration of a bicycle and a pair of walking boots on a riverside path, with a bus on a bridge behind."
+      },
+      "blocks": [
+        {"list": [
+          {"lead": "On foot:", "text": "the downtown core, Beacon Hill, and the North End. The streets are old, narrow and crowded, so walking beats everything else here."},
+          {"lead": "By bike:", "text": "the Charles River esplanade and the waterfront. The city's bikeshare, Bluebikes, makes it easy to ride one way and walk back."},
+          {"lead": "By bus or T:", "text": "use the MBTA to cover longer gaps, such as reaching Chinatown or a neighborhood farther out, so your appetite does not run out before your legs do."}
+        ]},
+        {"p": "Rule of thumb: walk to eat, ride to digest."}
+      ],
+      "reply": "Rather ride than walk? Our Art and Culture Bike Ride comes with bikes and helmets, and the City Highlights Bus Tour does the long stretches for you. Reply with the tour, a day and a head count, and we'll check the seats."
+    },
+    {
+      "heading": "What to order: a short, hungry checklist",
+      "image": {
+        "file": "images/section-3.jpg",
+        "alt": "An illustration of a row of Boston dishes: a bowl of clam chowder, oysters on ice, a whole lobster on ice and two plates of rolled pastries."
+      },
+      "blocks": [
+        {"list": [
+          {"lead": "New England seafood:", "text": "chowder, oysters, and a lobster roll. Order at least one of each."},
+          {"lead": "Boston cream pie:", "text": "the official-dessert-of-Massachusetts classic, best tried in a spot that leans into its history."},
+          {"lead": "North End pastry:", "text": "a cannoli is the standard, but ask what is fresh that day."},
+          {"lead": "Chinatown:", "text": "soup dumplings, hand-pulled noodles, or a bakery run for something sweet and light."}
+        ]},
+        {"p": "Our tip: pick two or three real sit-down meals and fill the gaps with snacks. A tour of tastes is better when you are not too full to enjoy the last one."}
+      ],
+      "reply": "Hungry already? Reply and ask us “Is the Market Food Walk OK for vegetarians?” or “How much is the food walk for four of us?” Our assistant knows the menu and does the math."
+    }
+  ],
+  "tours": {
+    "heading": "Book a Boston tour by reply",
+    "image": {
+      "file": "images/research.jpg",
+      "alt": "An illustration of a desk with an open guidebook showing a city map, a magnifying glass, pencils and a cup of coffee."
+    },
+    "intro": "Six tours, every one bookable by reply except the private driver trip, which our team quotes. Start times are Boston time. Spotted one you like? Hit reply with its name, the day and how many of you are coming. That's the whole booking form.",
+    "askExamples": [
+      "What's open on Sunday afternoon for 3 of us?",
+      "Is the bus tour wheelchair accessible?",
+      "Can my 12-year-old come on the bike ride?",
+      "Book the Street Art Small-Group Walk in Boston on Sunday at 16:00 for 2.",
+      "What have I booked?",
+      "Cancel my food walk on Saturday."
+    ]
+  }
+}

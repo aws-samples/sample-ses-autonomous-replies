@@ -1,0 +1,24 @@
+{
+  "name": "city-tours-sample",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sample for Amazon SES Autonomous Replies: AnyCompany City Tours, an AgentCore agent as the Reply action engine, deployed with the AWS CDK.",
+  "license": "MIT-0",
+  "bin": {
+    "app": "bin/app.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "cdk": "cdk"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.278.0",
+    "constructs": "10.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.37",
+    "aws-cdk": "2.1149.0",
+    "ts-node": "10.9.2",
+    "typescript": "5.9.3"
+  }
+}

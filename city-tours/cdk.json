@@ -1,0 +1,15 @@
+{
+  "app": "npx ts-node --prefer-ts-exts bin/app.ts",
+  "watch": {
+    "include": [
+      "bin/**",
+      "lib/**",
+      "agent/**",
+      "scripts/newsletter.py",
+      "newsletter/**"
+    ],
+    "exclude": [
+      "**/__pycache__/**"
+    ]
+  }
+}

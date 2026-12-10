@@ -1,0 +1,419 @@
+[
+  {
+    "name": "start_email",
+    "description": "Call it first, once. Returns the reader's first name and tier, the date and time now in each city, the earlier emails in this conversation, the newsletter issue they are replying to, their new text, the archive check code, the issue request address and the contact address.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "list_tours",
+    "description": "Lists every tour: id, city and time zone, featured (popular or specialty, the groups the newsletter lists them under as 'most popular' and 'small specialty tours'), name, kind, theme, summary, duration, price per person, the days and local start times it runs, any membersOnlyTimes only club members can book, and whether it can be booked by email. Also gives the reader's tier. Tours with the same name run in different cities under different ids.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "get_tour_details",
+    "description": "Full details of one tour: description, meeting point, accessibility, dietary and age notes, party size limit, and any guide notes the team has uploaded for it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "tourId": {
+          "type": "string",
+          "description": "A tourId from list_tours."
+        }
+      },
+      "required": [
+        "email",
+        "messageId",
+        "tourId"
+      ]
+    }
+  },
+  {
+    "name": "check_availability",
+    "description": "Departures of one tour on one date that still have room for the party, with the price per person for this reader. A departure marked membersOnly can only be booked by a club member: bookableByThisReader says whether this reader can.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "tourId": {
+          "type": "string",
+          "description": "A tourId from list_tours."
+        },
+        "date": {
+          "type": "string",
+          "description": "YYYY-MM-DD, a date in the tour's city."
+        },
+        "partySize": {
+          "type": "integer",
+          "description": "How many people, children included."
+        }
+      },
+      "required": [
+        "email",
+        "messageId",
+        "tourId",
+        "date",
+        "partySize"
+      ]
+    }
+  },
+  {
+    "name": "book_tour",
+    "description": "Books one departure for the reader, at their tier's price. Only call it when the reader has clearly chosen this tour, this departure and this number of people.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "tourId": {
+          "type": "string",
+          "description": "A tourId from list_tours."
+        },
+        "startsAt": {
+          "type": "string",
+          "description": "YYYY-MM-DDTHH:MM, local time in the tour's city, exactly as check_availability returned it."
+        },
+        "partySize": {
+          "type": "integer",
+          "description": "How many people, children included."
+        }
+      },
+      "required": [
+        "email",
+        "messageId",
+        "tourId",
+        "startsAt",
+        "partySize"
+      ]
+    }
+  },
+  {
+    "name": "cancel_booking",
+    "description": "Cancels one of the reader's own upcoming bookings. Only call it when the reader has clearly asked to cancel that booking.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "bookingId": {
+          "type": "string",
+          "description": "The booking reference, such as BK-1A2B3C4D5E."
+        }
+      },
+      "required": [
+        "email",
+        "messageId",
+        "bookingId"
+      ]
+    }
+  },
+  {
+    "name": "list_my_bookings",
+    "description": "The reader's own upcoming bookings.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "club_perks",
+    "description": "The reader's tier (member, subscriber or guest), the club's member perks, and how to join.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "join_club",
+    "description": "Makes the reader a club member. Only call it when the reader has asked to join, has given their first name, home city and interests, and has agreed that we keep them for the club. The perks apply from this answer on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The reader's first name, as they wrote it."
+        },
+        "homeCity": {
+          "type": "string",
+          "description": "The city the reader lives in, as they wrote it."
+        },
+        "interests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "One to five interests the reader named, such as food or street art."
+        },
+        "consent": {
+          "type": "boolean",
+          "description": "True only when the reader has agreed that we keep these details for the club."
+        }
+      },
+      "required": [
+        "email",
+        "messageId",
+        "firstName",
+        "homeCity",
+        "interests",
+        "consent"
+      ]
+    }
+  },
+  {
+    "name": "read_newsletter",
+    "description": "Our newsletter issues, which give general advice about each city. With no issueId, lists every issue sent so far: id, number, city and title. With an issueId, returns that issue's text. Use it when the reader asks about something a newsletter said. It is not a source of tour facts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "issueId": {
+          "type": "string",
+          "description": "An issueId from read_newsletter, such as boston-01."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "read_notes",
+    "description": "The team's knowledge files: guide notes about tours and cities. With no docId, lists them: id, kind, title, city and tours. With a docId, returns its text. Use it for questions the tour details and the newsletter do not answer, such as a city we write about.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "docId": {
+          "type": "string",
+          "description": "A docId from read_notes."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "send_issue",
+    "description": "Emails one newsletter issue to the reader who wrote, to their own address, as a separate email. It cannot send to anyone else. Only call it when the reader has asked for an issue. Use read_newsletter for the issueId. At most one issue a day goes to each reader, and none to a reader who unsubscribed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "issueId": {
+          "type": "string",
+          "description": "An issueId from read_newsletter, such as boston-01."
+        }
+      },
+      "required": [
+        "email",
+        "messageId",
+        "issueId"
+      ]
+    }
+  },
+  {
+    "name": "subscribe",
+    "description": "Signs the reader up for every future issue of the newsletter, and ends an earlier unsubscribe. Only call it when the reader has asked to get the newsletter, for example by replying \"subscribe\". Asking for one issue is not asking to subscribe.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "unsubscribe",
+    "description": "Stops the newsletter for the reader who wrote, at once: no more issues, and none they ask for, until they reply \"subscribe\". Call it whenever the reader asks for no more newsletters, whatever else they ask. If they also ask for an issue, call send_issue first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        }
+      },
+      "required": [
+        "email",
+        "messageId"
+      ]
+    }
+  },
+  {
+    "name": "finish_reply",
+    "description": "Call it once, on its own, after you have read the result of every other tool, with the whole plain-text body of the reply. Returns your final message: a JSON object with a disposition, which you copy exactly.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "The sender's address, from mail.commonHeaders.from, without the name."
+        },
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        },
+        "reply": {
+          "type": "string",
+          "description": "The complete plain-text body of the reply email."
+        },
+        "request": {
+          "type": "string",
+          "description": "What the reader's email asks for: one of question, booking, cancellation, private_quote, join, newsletter, unsubscribe, other."
+        }
+      },
+      "required": [
+        "email",
+        "messageId",
+        "reply",
+        "request"
+      ]
+    }
+  },
+  {
+    "name": "unverified_reply",
+    "description": "Only when a tool says the sender could not be verified. Returns your final message, the fixed reply: a JSON object with a disposition, which you copy exactly.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "description": "mail.messageId from the SES event."
+        }
+      },
+      "required": [
+        "messageId"
+      ]
+    }
+  }
+]

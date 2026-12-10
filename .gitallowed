@@ -1,0 +1,4 @@
+# Patterns git-secrets allows, one regular expression per line.
+# 111122223333 is the placeholder account ID that AWS documentation uses in examples. Tests use
+# it in example ARNs; it belongs to no real account.
+111122223333

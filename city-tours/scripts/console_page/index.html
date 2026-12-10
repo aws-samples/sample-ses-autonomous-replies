@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved. -->
+<!-- SPDX-License-Identifier: MIT-0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>City Tours console</title>
+  <link rel="stylesheet" href="/console.css">
+  <script src="/console.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>City Tours console</h1>
+    <p>The SES setup, and an issue of the newsletter sent to the readers you choose. Only this computer can reach this page.</p>
+  </header>
+  <main>
+    <section class="send" aria-labelledby="send-heading">
+      <h2 id="send-heading">Send an issue</h2>
+
+      <div class="step">
+        <h3>1. Choose the issue</h3>
+        <label class="field">Issue <select id="issue"></select></label>
+        <div id="issueProblems" aria-live="polite"></div>
+        <fieldset>
+          <legend>Preview the version for</legend>
+          <label><input type="radio" name="tier" value="subscriber" checked> subscribers</label>
+          <label><input type="radio" name="tier" value="member"> club members</label>
+        </fieldset>
+        <iframe id="preview" title="Preview of the issue" sandbox></iframe>
+      </div>
+
+      <div class="step">
+        <h3>2. Choose the readers</h3>
+        <div class="field">From the readers table: everyone seed_data.py loaded from your CSV files, and readers who joined by email
+          <div class="toolbar">
+            <input type="search" id="readerFilter" placeholder="Search by address or name" aria-label="Search the readers">
+            <button id="selectNewsletter" type="button">Select everyone who gets the newsletter</button>
+            <button id="selectNone" type="button">Clear</button>
+            <span id="selectedCount" class="muted"></span>
+          </div>
+          <div id="readers" class="readers"><p class="muted">Reading the readers...</p></div>
+        </div>
+        <label class="field">CSV file, with a header row: <code>email,first_name</code>, as newsletter_subscribers.csv
+          <input type="file" id="csv" accept=".csv,text/csv">
+        </label>
+        <label class="field">Or type addresses, separated by commas or new lines
+          <textarea id="typed" rows="3" placeholder="ann@example.com, Bob &lt;bob@example.com&gt;"></textarea>
+        </label>
+        <label class="check"><input type="checkbox" id="addNew"> Add new addresses as newsletter subscribers, in the readers table, as scripts/seed_data.py does</label>
+        <p class="muted">Members get the member version, and subscribers the subscriber version. Readers who opted out are never sent to.</p>
+        <button id="checkButton" type="button">Check the readers</button>
+        <div id="plan" aria-live="polite"></div>
+      </div>
+
+      <div class="step">
+        <h3>3. Send</h3>
+        <button id="sendButton" type="button" class="primary" disabled>Send</button>
+        <div id="results" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <div class="side">
+      <section class="setup" aria-labelledby="setup-heading">
+        <div class="heading">
+          <h2 id="setup-heading">SES setup</h2>
+          <button id="refresh" type="button">Refresh</button>
+        </div>
+        <div id="sections" class="cards"><p class="muted">Reading the setup...</p></div>
+      </section>
+
+      <section class="archive" aria-labelledby="archive-heading">
+        <h2 id="archive-heading">Check a reply</h2>
+        <div class="step">
+          <p>When your own text in a reply says "archive check", the agent's answer ends with a line such as <code>Archive check: cobalt-pelican-710</code>. The code comes from the agent's instructions, its tool descriptions and every tour, issue and knowledge file. Paste the answer to compare its code with the one this checkout and the tables give now. Nothing is sent, and the agent isn't asked.</p>
+          <label class="field">The agent's answer, or its last lines
+            <textarea id="reply" rows="6" placeholder="Archive check: cobalt-pelican-710"></textarea>
+          </label>
+          <button id="archiveButton" type="button">Check the code</button>
+          <div id="archiveResult" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

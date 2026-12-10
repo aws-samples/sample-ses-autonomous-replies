@@ -1,0 +1,3 @@
+boto3==1.44.0
+# Time zone data for zoneinfo. Unverified: whether the AgentCore Python runtime has /usr/share/zoneinfo.
+tzdata==2026.6
