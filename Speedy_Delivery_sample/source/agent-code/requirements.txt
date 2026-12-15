@@ -1,0 +1,6 @@
+# Pinned: strands-agents-tools 0.9.0 removed a tool this sample once imported, and an unpinned
+# build picked it up and failed on start.
+strands-agents==1.65.0
+bedrock-agentcore==1.27.0
+boto3==1.44.22
+aws-opentelemetry-distro==0.24.0

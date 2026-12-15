@@ -1,0 +1,102 @@
+[
+  {
+    "Category": "Order Status",
+    "Subcategory": "Where is my order",
+    "Description": "The customer asks where an order on its way is, or when it will arrive"
+  },
+  {
+    "Category": "Order Status",
+    "Subcategory": "Late order",
+    "Description": "The customer says an order is later than its promised time"
+  },
+  {
+    "Category": "Order Status",
+    "Subcategory": "Marked delivered, not received",
+    "Description": "The order shows as delivered, but the customer says it never arrived"
+  },
+  {
+    "Category": "Missing or Wrong Item",
+    "Subcategory": "Missing item",
+    "Description": "An item on the order wasn't in the delivery"
+  },
+  {
+    "Category": "Missing or Wrong Item",
+    "Subcategory": "Wrong item",
+    "Description": "The delivery had a different item from the one ordered"
+  },
+  {
+    "Category": "Missing or Wrong Item",
+    "Subcategory": "Unwanted substitution",
+    "Description": "An item was replaced by another one the customer didn't agree to"
+  },
+  {
+    "Category": "Damaged Item",
+    "Subcategory": "Spilled or crushed",
+    "Description": "An item arrived spilled, crushed, broken or leaking"
+  },
+  {
+    "Category": "Damaged Item",
+    "Subcategory": "Spoiled or wrong temperature",
+    "Description": "An item arrived spoiled, out of date, or too warm or too cold"
+  },
+  {
+    "Category": "Courier Incident",
+    "Subcategory": "Accident",
+    "Description": "A courier was in a road accident, or hit a person, a vehicle or an animal"
+  },
+  {
+    "Category": "Courier Incident",
+    "Subcategory": "Property damage",
+    "Description": "A courier damaged the customer's property, such as a door, a gate or a car"
+  },
+  {
+    "Category": "Courier Incident",
+    "Subcategory": "Conduct complaint",
+    "Description": "A courier was rude, threatening or unsafe"
+  },
+  {
+    "Category": "Safety or Health",
+    "Subcategory": "Allergen exposure",
+    "Description": "An order contained an allergen the customer said to leave out, or that wasn't listed"
+  },
+  {
+    "Category": "Safety or Health",
+    "Subcategory": "Illness or injury",
+    "Description": "Someone became ill or was hurt after a delivery"
+  },
+  {
+    "Category": "Safety or Health",
+    "Subcategory": "Foreign object",
+    "Description": "Food contained something that shouldn't be in it, such as glass, plastic or metal"
+  },
+  {
+    "Category": "Safety or Health",
+    "Subcategory": "Medication error",
+    "Description": "A pharmacy order had the wrong medication, dose or quantity"
+  },
+  {
+    "Category": "Billing",
+    "Subcategory": "Unauthorized charge",
+    "Description": "A charge the customer didn't make or agree to"
+  },
+  {
+    "Category": "Billing",
+    "Subcategory": "Charge question",
+    "Description": "A question about an amount charged, a fee or a refund"
+  },
+  {
+    "Category": "Billing",
+    "Subcategory": "Tip or promotion code",
+    "Description": "A tip that was wrong, or a promotion code that didn't work"
+  },
+  {
+    "Category": "Account and Other",
+    "Subcategory": "Account access",
+    "Description": "Signing in, the account's email address or other details"
+  },
+  {
+    "Category": "Account and Other",
+    "Subcategory": "Other",
+    "Description": "Anything else about the delivery service"
+  }
+]

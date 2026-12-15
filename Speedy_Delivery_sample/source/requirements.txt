@@ -1,0 +1,5 @@
+# The CDK app in deployment/. Pinned: cdk-nag 3.0 removed NagSuppressions, which the stack uses.
+aws-cdk-lib==2.278.0
+constructs==10.8.1
+cdk-nag==2.38.2
+boto3==1.44.22

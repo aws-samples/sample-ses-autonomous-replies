@@ -1,0 +1,2 @@
+# For the unit tests: pip install -r source/test/requirements-dev.txt, then pytest source/test/unit
+pytest==9.2.0

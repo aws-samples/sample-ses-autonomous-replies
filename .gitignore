@@ -5,8 +5,9 @@ cdk.context.json
 __pycache__/
 .DS_Store
 
-# The development log stays local.
-CHANGELOG.md
+# The development log at the top of the repository stays local. A sample's own CHANGELOG.md is
+# published.
+/CHANGELOG.md
 
 # Working notes stay local.
 local-notes/
@@ -16,6 +17,6 @@ local-notes/
 
 # The readers' files hold real addresses: keep them outside the repository. These catch a copy of
 # a template in data/examples/ filled in where it is; the templates stay tracked.
-city-tours/members.csv
-city-tours/newsletter_subscribers.csv
-city-tours/guests.csv
+City_Tours_Newsletter_sample/members.csv
+City_Tours_Newsletter_sample/newsletter_subscribers.csv
+City_Tours_Newsletter_sample/guests.csv

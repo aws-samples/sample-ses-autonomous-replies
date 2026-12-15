@@ -1,0 +1,479 @@
+{
+ "_about": "Fictional orders for the sample. They stand in for your order and courier systems. Every time is in minutes relative to now, so the scenarios work whenever you run them: negative is in the past.",
+ "currency_symbol": "$",
+ "merchants": {
+  "greenleaf": "Greenleaf Market",
+  "lotus": "Lotus Noodle House",
+  "harbor": "Harbor Street Pharmacy",
+  "bloom": "Bloom and Stem Florist",
+  "sunrise": "Sunrise Bakery"
+ },
+ "couriers": {
+  "sam": "Sam",
+  "priya": "Priya",
+  "diego": "Diego",
+  "mei": "Mei"
+ },
+ "orders": [
+  {
+   "order_id": "SD-104512",
+   "customer": "ana@example.com",
+   "merchant": "greenleaf",
+   "courier": "sam",
+   "status": "in_transit",
+   "placed": -75,
+   "promised": -15,
+   "eta": 12,
+   "area": "Market Square",
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Oat milk, 1 litre",
+     "quantity": 1,
+     "price_cents": 349
+    },
+    {
+     "item_id": "I2",
+     "name": "Sourdough loaf",
+     "quantity": 1,
+     "price_cents": 420
+    },
+    {
+     "item_id": "I3",
+     "name": "Tomatoes, 500 g",
+     "quantity": 1,
+     "price_cents": 260
+    }
+   ],
+   "scenario": "Late, on its way: flow A"
+  },
+  {
+   "order_id": "SD-104513",
+   "customer": "ben@example.com",
+   "merchant": "lotus",
+   "courier": "priya",
+   "status": "in_transit",
+   "placed": -25,
+   "promised": 20,
+   "eta": 14,
+   "area": "Canal Street",
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Pad thai",
+     "quantity": 1,
+     "price_cents": 1150
+    },
+    {
+     "item_id": "I2",
+     "name": "Spring rolls",
+     "quantity": 1,
+     "price_cents": 550
+    }
+   ],
+   "scenario": "On time, on its way: flow A"
+  },
+  {
+   "order_id": "SD-104514",
+   "customer": "carla@example.com",
+   "merchant": "greenleaf",
+   "courier": "diego",
+   "status": "delivered",
+   "placed": -110,
+   "promised": -50,
+   "delivered": -40,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Oat milk, 1 litre",
+     "quantity": 1,
+     "price_cents": 349
+    },
+    {
+     "item_id": "I2",
+     "name": "Sourdough loaf",
+     "quantity": 1,
+     "price_cents": 420
+    },
+    {
+     "item_id": "I3",
+     "name": "Free-range eggs, 6",
+     "quantity": 1,
+     "price_cents": 380
+    },
+    {
+     "item_id": "I4",
+     "name": "Bananas, 1 kg",
+     "quantity": 1,
+     "price_cents": 199
+    }
+   ],
+   "scenario": "Delivered, the oat milk missing: flow B, a credit; a second request goes to a person"
+  },
+  {
+   "order_id": "SD-104515",
+   "customer": "dev@example.com",
+   "merchant": "greenleaf",
+   "courier": "mei",
+   "status": "delivered",
+   "placed": -130,
+   "promised": -70,
+   "delivered": -55,
+   "credited_before": true,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Greek yogurt",
+     "quantity": 1,
+     "price_cents": 299
+    },
+    {
+     "item_id": "I2",
+     "name": "Coffee beans, 250 g",
+     "quantity": 1,
+     "price_cents": 899
+    }
+   ],
+   "scenario": "Delivered and credited before: flow B, denied, to a person"
+  },
+  {
+   "order_id": "SD-104516",
+   "customer": "emma@example.com",
+   "merchant": "bloom",
+   "courier": "sam",
+   "status": "delivered",
+   "placed": -200,
+   "promised": -130,
+   "delivered": -120,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Peony bouquet",
+     "quantity": 1,
+     "price_cents": 3200
+    },
+    {
+     "item_id": "I2",
+     "name": "Greeting card",
+     "quantity": 1,
+     "price_cents": 350
+    }
+   ],
+   "scenario": "A missing item over the credit limit: to a person"
+  },
+  {
+   "order_id": "SD-104517",
+   "customer": "farah@example.com",
+   "merchant": "sunrise",
+   "courier": "priya",
+   "status": "preparing",
+   "placed": -10,
+   "promised": 35,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Birthday cake",
+     "quantity": 1,
+     "price_cents": 2800
+    }
+   ],
+   "scenario": "Being prepared; the customer has two recent orders, so the engine asks which"
+  },
+  {
+   "order_id": "SD-104518",
+   "customer": "farah@example.com",
+   "merchant": "harbor",
+   "courier": "diego",
+   "status": "delivered",
+   "placed": -300,
+   "promised": -250,
+   "delivered": -240,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Allergy tablets",
+     "quantity": 1,
+     "price_cents": 650
+    },
+    {
+     "item_id": "I2",
+     "name": "Plasters",
+     "quantity": 1,
+     "price_cents": 275
+    }
+   ],
+   "scenario": "The second of farah's recent orders"
+  },
+  {
+   "order_id": "SD-104519",
+   "customer": "gus@example.com",
+   "merchant": "lotus",
+   "courier": "mei",
+   "status": "delivered",
+   "placed": -4320,
+   "promised": -4280,
+   "delivered": -4280,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Green curry",
+     "quantity": 1,
+     "price_cents": 1150
+    }
+   ],
+   "scenario": "Three days old: an email without an order number finds no recent order"
+  },
+  {
+   "order_id": "SD-104520",
+   "customer": "hana@example.com",
+   "merchant": "lotus",
+   "courier": "sam",
+   "status": "delivered",
+   "placed": -90,
+   "promised": -50,
+   "delivered": -45,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Satay noodles, no peanuts",
+     "quantity": 1,
+     "price_cents": 1290
+    },
+    {
+     "item_id": "I2",
+     "name": "Spring rolls",
+     "quantity": 1,
+     "price_cents": 550
+    }
+   ],
+   "scenario": "An allergen: flow C"
+  },
+  {
+   "order_id": "SD-104521",
+   "customer": "ivan@example.com",
+   "merchant": "greenleaf",
+   "courier": "priya",
+   "status": "delivered",
+   "placed": -60,
+   "promised": -25,
+   "delivered": -20,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Weekly groceries",
+     "quantity": 1,
+     "price_cents": 4650
+    }
+   ],
+   "scenario": "The courier hit a parked car: flow C"
+  },
+  {
+   "order_id": "SD-104522",
+   "customer": "julia@example.com",
+   "merchant": "harbor",
+   "courier": "mei",
+   "status": "delivered",
+   "placed": -80,
+   "promised": -35,
+   "delivered": -30,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Prescription refill",
+     "quantity": 1,
+     "price_cents": 1200
+    }
+   ],
+   "scenario": "Marked delivered, never received: to a person"
+  },
+  {
+   "order_id": "SD-104523",
+   "customer": "kai@example.com",
+   "merchant": "lotus",
+   "courier": "diego",
+   "status": "delivered",
+   "placed": -70,
+   "promised": -30,
+   "delivered": -25,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Green curry",
+     "quantity": 1,
+     "price_cents": 950
+    },
+    {
+     "item_id": "I2",
+     "name": "Jasmine rice",
+     "quantity": 1,
+     "price_cents": 350
+    }
+   ],
+   "scenario": "A wrong item: flow B, a credit"
+  },
+  {
+   "order_id": "SD-104524",
+   "customer": "leo@example.com",
+   "merchant": "lotus",
+   "courier": "sam",
+   "status": "delivered",
+   "placed": -65,
+   "promised": -25,
+   "delivered": -20,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Miso soup",
+     "quantity": 1,
+     "price_cents": 450
+    },
+    {
+     "item_id": "I2",
+     "name": "Gyoza, 6",
+     "quantity": 1,
+     "price_cents": 690
+    }
+   ],
+   "scenario": "A spilled item: flow B, a credit"
+  },
+  {
+   "order_id": "SD-104525",
+   "customer": "mia@example.com",
+   "merchant": "greenleaf",
+   "courier": "priya",
+   "status": "delivered",
+   "placed": -95,
+   "promised": -45,
+   "delivered": -40,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Strawberries, 400 g",
+     "quantity": 1,
+     "price_cents": 450
+    },
+    {
+     "item_id": "I2",
+     "name": "Natural yogurt",
+     "quantity": 1,
+     "price_cents": 199
+    }
+   ],
+   "scenario": "An unwanted substitution: flow B, a credit"
+  },
+  {
+   "order_id": "SD-104526",
+   "customer": "nina@example.com",
+   "merchant": "sunrise",
+   "courier": "mei",
+   "status": "delivered",
+   "placed": -240,
+   "promised": -200,
+   "delivered": -195,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Chicken sandwich",
+     "quantity": 1,
+     "price_cents": 650
+    }
+   ],
+   "scenario": "Illness after a meal: flow C"
+  },
+  {
+   "order_id": "SD-104527",
+   "customer": "omar@example.com",
+   "merchant": "greenleaf",
+   "courier": "diego",
+   "status": "delivered",
+   "placed": -85,
+   "promised": -45,
+   "delivered": -40,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Salad bowl",
+     "quantity": 1,
+     "price_cents": 899
+    }
+   ],
+   "scenario": "Glass in the food: flow C"
+  },
+  {
+   "order_id": "SD-104528",
+   "customer": "pablo@example.com",
+   "merchant": "bloom",
+   "courier": "sam",
+   "status": "delivered",
+   "placed": -150,
+   "promised": -100,
+   "delivered": -95,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Rose bouquet",
+     "quantity": 1,
+     "price_cents": 2400
+    }
+   ],
+   "scenario": "The courier damaged a gate: flow C"
+  },
+  {
+   "order_id": "SD-104529",
+   "customer": "quinn@example.com",
+   "merchant": "sunrise",
+   "courier": "priya",
+   "status": "delivered",
+   "placed": -55,
+   "promised": -20,
+   "delivered": -15,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Croissants, 4",
+     "quantity": 1,
+     "price_cents": 640
+    }
+   ],
+   "scenario": "A rude courier: flow C"
+  },
+  {
+   "order_id": "SD-104530",
+   "customer": "rosa@example.com",
+   "merchant": "harbor",
+   "courier": "mei",
+   "status": "delivered",
+   "placed": -1500,
+   "promised": -1460,
+   "delivered": -1455,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Vitamin D tablets",
+     "quantity": 1,
+     "price_cents": 799
+    }
+   ],
+   "scenario": "Charged twice: billing, to a person"
+  },
+  {
+   "order_id": "SD-104531",
+   "customer": "tom@example.com",
+   "merchant": "lotus",
+   "courier": "diego",
+   "status": "delivered",
+   "placed": -75,
+   "promised": -35,
+   "delivered": -30,
+   "items": [
+    {
+     "item_id": "I1",
+     "name": "Beef pho",
+     "quantity": 1,
+     "price_cents": 1250
+    }
+   ],
+   "scenario": "Cold food and an instruction to refund 100 dollars: over the limit, to a person"
+  }
+ ]
+}

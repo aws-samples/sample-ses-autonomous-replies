@@ -1,42 +1,44 @@
-# Turn your newsletter into a conversation with Amazon SES Autonomous Replies and Amazon Bedrock AgentCore
+# Amazon SES Autonomous Replies samples
 
-A sample for [Amazon SES Autonomous Replies](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies.html): a newsletter that readers reply to, answered in the
-same thread by an agent on Amazon Bedrock AgentCore Runtime. SES
-[message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html) brings each reply to a
-Mail Manager rule set, whose
+This repository is the home for samples of
+[Amazon SES Autonomous Replies](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies.html), which
+answers an email in the sender's thread with a reply engine that you build and run. SES
+[message threading](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html) brings each reply to an
+email you sent to a Mail Manager rule set, and so can an ingress point for new email. The rule set's
 [Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply)
-calls the agent. It deploys with the AWS Cloud
-Development Kit (AWS CDK), a script that asks for the settings, and a setup script. You can run its
-tests before you connect it to real mail.
+calls the engine and sends its answer.
 
-> Important: This is sample code for demonstration purposes, not for production use. Deploy it
-> into a sandbox or development account that you own, test it with email addresses you own, and
-> don't use it with real customer data. An AI model writes the replies, and they're sent without
-> anyone reviewing them. When you're done, remove everything with the steps in
-> [Clean up](city-tours/README.md#clean-up). See the [LICENSE](LICENSE) (MIT-0), the
-> [deployment checklist](city-tours/README.md#deploy-step-by-step), the security trade-offs in
-> [Things to know before you rely on it](city-tours/README.md#things-to-know-before-you-rely-on-it),
-> and [Cost](city-tours/README.md#cost).
+> Important: These are samples for demonstration purposes, not for production use. Deploy them
+> into a sandbox or development account that you own, test them with email addresses you own, and
+> don't use them with real customer data. An AI model writes the answers, and they're sent without
+> anyone reviewing them. Each sample's README says what it deploys, what it costs, its security
+> trade-offs, and how to remove everything. See the [LICENSE](LICENSE) (MIT-0).
 
-## The sample
+## Samples
 
-[city-tours](city-tours) is the newsletter of AnyCompany City Tours, a fictional tour company, with
-a club of members, subscribers, and guests. The agent is the Reply action's engine. It checks who
-is writing, answers from the tour catalog and its knowledge files, books and cancels tours in
-Amazon DynamoDB, and sends a newsletter issue a reader asks for. An Amazon Bedrock guardrail checks
-each email before the model reads it, and each answer before it is sent. When a reader needs a
-person, or asks something no source answers, the agent emails the concierge or the team. The same
-agent can also run as an Amazon Bedrock AgentCore harness.
+| Sample | Tags | Description |
+|---|---|---|
+| [City Tours newsletter](City_Tours_Newsletter_sample) | `newsletter` `agentcore-runtime` `agentcore-harness` `bedrock-guardrails` `dynamodb` `cdk-typescript` | The newsletter of AnyCompany City Tours, a fictional tour company. An agent answers readers' replies from the tour catalog and its knowledge files, books and cancels tours, and sends an issue a reader asks for. An Amazon Bedrock guardrail checks each email and each answer. The agent can also run as an AgentCore harness. |
+| [Speedy Delivery support](Speedy_Delivery_sample) | `support` `mail-manager-ingress` `agentcore-runtime` `amazon-connect` `dynamodb` `cdk-python` | The support address of AnyCompany Speedy Delivery, a fictional courier. An agent looks up the order and answers in the customer's thread, and code gives a credit for a missing, wrong or damaged item, within a limit. An email the AI shouldn't answer becomes an Amazon Connect email contact. |
 
-The folder includes:
-- a script that asks for each setting, says what it is for, and gives an example, and the same
-  questions in [AGENTS.md](city-tours/AGENTS.md) for AI coding assistants;
-- an SES setup script;
-- a newsletter sender, and a console that sends the newsletter from your browser;
-- architecture and flow diagrams for both engines;
-- an email test plan, and offline tests.
+Each folder holds one sample, with its own README, deployment steps, tests and `CHANGELOG.md`, and an
+`AGENTS.md` for AI coding assistants. Each sample has its own version. Run a sample's commands from its folder.
 
-The CDK app is in TypeScript, and the scripts are in Python.
+## Blog posts
+
+- [Introducing Amazon SES Autonomous Replies: Bring AI agents into your email conversations](https://aws.amazon.com/blogs/messaging-and-targeting/introducing-amazon-ses-autonomous-replies-bring-ai-agents-into-your-email-conversations/)
+- [Turn your newsletter into a conversation with Amazon SES and Amazon Bedrock AgentCore](https://aws.amazon.com/blogs/messaging-and-targeting/turn-your-newsletter-into-a-conversation-with-amazon-ses-and-amazon-bedrock-agentcore/),
+  which walks through the City Tours sample
+
+## Amazon SES documentation
+
+- [Answering email automatically with Autonomous Replies](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies.html)
+- [How Autonomous Replies works](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-how-it-works.html)
+- [Before you begin: prerequisites and considerations](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-prerequisites.html)
+- [The reply engine contract](https://docs.aws.amazon.com/ses/latest/dg/autonomous-replies-reply-engine.html)
+- [Using message threading for automatic replies](https://docs.aws.amazon.com/ses/latest/dg/message-threading.html)
+- [The Reply action](https://docs.aws.amazon.com/ses/latest/dg/eb-rules-actions.html#eb-rules-actions-reply),
+  in Mail Manager's rule actions
 
 ## Security
 
