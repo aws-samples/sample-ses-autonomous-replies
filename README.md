@@ -28,7 +28,9 @@ Each folder holds one sample, with its own README, deployment steps, tests and `
 
 - [Introducing Amazon SES Autonomous Replies: Bring AI agents into your email conversations](https://aws.amazon.com/blogs/messaging-and-targeting/introducing-amazon-ses-autonomous-replies-bring-ai-agents-into-your-email-conversations/)
 - [Turn your newsletter into a conversation with Amazon SES and Amazon Bedrock AgentCore](https://aws.amazon.com/blogs/messaging-and-targeting/turn-your-newsletter-into-a-conversation-with-amazon-ses-and-amazon-bedrock-agentcore/),
-  which walks through the City Tours sample
+  which walks through the [City Tours sample](City_Tours_Newsletter_sample)
+- [Answer customer email with Amazon SES and Amazon Bedrock AgentCore](https://aws.amazon.com/blogs/messaging-and-targeting/answer-customer-email-with-amazon-ses-and-amazon-bedrock-agentcore/),
+  which walks through the [Speedy Delivery sample](Speedy_Delivery_sample)
 
 ## Amazon SES documentation
 
