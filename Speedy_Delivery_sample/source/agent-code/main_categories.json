@@ -1,0 +1,30 @@
+[
+  {
+    "Category": "Order Status",
+    "Description": "Where an order is, when it will arrive, tracking, and an order later than its promised time"
+  },
+  {
+    "Category": "Missing or Wrong Item",
+    "Description": "An item that was ordered but wasn't in the delivery, a wrong item, or a substitution the customer didn't want"
+  },
+  {
+    "Category": "Damaged Item",
+    "Description": "An item that arrived spilled, crushed or broken, spoiled, or too warm or too cold"
+  },
+  {
+    "Category": "Courier Incident",
+    "Description": "Something a courier did: an accident, damage to property, or rude or unsafe behaviour"
+  },
+  {
+    "Category": "Safety or Health",
+    "Description": "An allergen, an illness or injury, a foreign object in food, or a medication error"
+  },
+  {
+    "Category": "Billing",
+    "Description": "Charges, tips, refunds, promotion codes and payment"
+  },
+  {
+    "Category": "Account and Other",
+    "Description": "Account access and details, and anything else about the delivery service"
+  }
+]

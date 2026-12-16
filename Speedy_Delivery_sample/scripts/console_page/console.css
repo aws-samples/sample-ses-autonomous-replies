@@ -1,0 +1,121 @@
+/* Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved. */
+/* SPDX-License-Identifier: MIT-0 */
+
+:root {
+  --ink: #232f3e;
+  --muted: #545b64;
+  --line: #d5dbdb;
+  --panel: #f7f8f9;
+  --accent: #0b5cad;
+  --good: #1d8102;
+  --warn: #8a5a00;
+  --error: #b0283b;
+  --small: #5a8ccf;
+  --large: #8b5fbf;
+  font-family: Helvetica, Arial, sans-serif;
+  color: var(--ink);
+}
+
+body { margin: 0; background: #fff; }
+header { padding: 18px 32px 0; border-bottom: 1px solid var(--line); }
+header h1 { margin: 0 0 4px; font-size: 22px; }
+header p, .muted { color: var(--muted); margin: 0; }
+.small { font-size: 13px; }
+nav { display: flex; gap: 4px; margin-top: 14px; }
+nav button { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: none;
+             color: var(--muted); padding: 8px 16px; }
+nav button[aria-selected="true"] { border-color: var(--line); background: #fff; color: var(--ink); font-weight: 600;
+                                   margin-bottom: -1px; }
+main { padding: 16px 32px 48px; max-width: 1880px; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+h3 { font-size: 15px; margin: 0 0 10px; }
+h4 { font-size: 13px; margin: 10px 0 4px; color: var(--muted); }
+.heading { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.heading h2 { margin: 0 auto 0 0; }
+
+/* Writing is the left column, the conversation the right; one column on a narrow screen. */
+.columns { display: grid; grid-template-columns: minmax(340px, 0.9fr) minmax(0, 1.4fr); gap: 0 28px; align-items: start; }
+@media (max-width: 1100px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+.compose { position: sticky; top: 12px; }
+@media (max-width: 1100px) { .compose { position: static; } }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.card, .step { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.step { margin-bottom: 12px; }
+.card p { margin: 0 0 8px; }
+.card .command { display: block; margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; }
+
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 6px; }
+th, td { text-align: left; vertical-align: top; padding: 5px 8px; border-bottom: 1px solid var(--line); word-break: break-word; }
+th { color: var(--muted); font-weight: 600; }
+.card td:first-child, details td:first-child { color: var(--muted); width: 34%; }
+
+.field { display: block; margin: 10px 0; }
+.field input, .field select, .field textarea { display: block; margin-top: 6px; font: inherit; width: 100%;
+                                               box-sizing: border-box; padding: 6px; border: 1px solid var(--line);
+                                               border-radius: 6px; background: #fff; }
+.choice { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; }
+.choice input { margin-top: 3px; }
+.choice.warn { background: #fff8e6; border: 1px solid #f0d58c; border-radius: 6px; padding: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+p.error:empty { display: none; }
+
+button { font: inherit; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 6px;
+         background: #fff; color: var(--accent); cursor: pointer; }
+button.primary { background: var(--accent); color: #fff; }
+button:disabled { border-color: var(--line); background: var(--panel); color: var(--muted); cursor: default; }
+
+.turn { border-left: 3px solid var(--line); padding: 0 0 4px 14px; margin-bottom: 22px; }
+.email { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+.email.customer { background: var(--panel); }
+.email.engine { border-color: #9cc1e8; }
+.email.engine.quiet { border-style: dashed; }
+.email-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.badges:empty { display: none; }
+.badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e9edf2; color: var(--ink); }
+.badge:empty { display: none; }
+.badge.good { background: #e3f3dc; color: var(--good); }
+.badge.warn { background: #fff1d1; color: var(--warn); }
+.badge.bad { background: #fbe4e7; color: var(--error); }
+pre.body { white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 14px; margin: 6px 0 0;
+           max-height: 520px; overflow: auto; }
+details pre.body { font-family: Menlo, Consolas, monospace; font-size: 12px; background: var(--panel);
+                   padding: 8px; border-radius: 6px; }
+.note { margin: 8px 0 0; color: var(--warn); }
+details { margin: 6px 0; }
+summary { cursor: pointer; color: var(--accent); }
+.ok { color: var(--good); }
+
+.timeline { margin: 8px 0 10px; }
+.lane { display: grid; grid-template-columns: 120px 1fr 52px; align-items: center; gap: 8px; font-size: 12px; margin: 3px 0; }
+.lane-name { color: var(--muted); }
+.lane-time { text-align: right; color: var(--muted); }
+.track { background: var(--panel); border-radius: 4px; height: 12px; }
+.bar { height: 12px; border-radius: 4px; }
+.bar.small { background: var(--small); }
+.bar.large { background: var(--large); }
+.bar.failed { background: var(--error); }
+
+.job { margin-top: 16px; }
+.output { background: #111a24; color: #e8edf2; padding: 12px; border-radius: 8px; min-height: 120px; max-height: 560px;
+          overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+.warn { color: var(--warn); }
+
+.diagram { margin: 0 0 32px; }
+.diagram figcaption { font-weight: 600; margin-bottom: 8px; }
+.diagram img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+
+.error { color: var(--error); }
+code { background: var(--panel); padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+
+button.scenario { font-size: 13px; padding: 4px 10px; }
+
+/* The Demo tab: one column of cards, at a width that reads easily. */
+.demo { display: grid; gap: 12px; max-width: 1100px; }
+.demo ol, .demo ul { margin: 6px 0 10px; padding-left: 22px; }
+.demo li { margin: 4px 0; }
+.demo h4 { margin-top: 14px; }
+.demo-turns > li { margin-bottom: 14px; }
+.demo blockquote { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: #fff; }
+.demo .diagram { margin: 8px 0 0; }

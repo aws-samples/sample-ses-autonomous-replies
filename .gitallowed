@@ -2,3 +2,6 @@
 # 111122223333 is the placeholder account ID that AWS documentation uses in examples. Tests use
 # it in example ARNs; it belongs to no real account.
 111122223333
+# 444455556666 is the placeholder AWS documentation uses for a second account. Speedy Delivery's
+# tests use it for an Amazon Connect instance in another account.
+444455556666
